@@ -36,11 +36,10 @@
                 android:buttonTint="@color/purple_200"
                 android:scrollbars="horizontal">
 
-                <TextView
+                <pd.droidapp.fmgr.widget.PathView
                     android:id="@+id/target_directory"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:maxLines="1"
                     android:textSize="14sp" />
 
             </pd.droidapp.fmgr.widget.ButtonScrollView>

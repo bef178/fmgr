@@ -12,9 +12,11 @@ import java.util.List;
 import java.util.Objects;
 
 import pd.droidapp.fmgr.R;
+import pd.droidapp.fmgr.widget.PathView;
 
+import static pd.droidapp.fmgr.util.PathNavigator.ROOT_SDCARD;
+import static pd.droidapp.fmgr.util.PathNavigator.toSdcardPath;
 import static pd.droidapp.fmgr.util.Util.animateCollapsed;
-import static pd.droidapp.fmgr.util.Util.getDisplayPath;
 import static pd.droidapp.fmgr.util.Util.listOf;
 
 public class FavoriteBar {
@@ -92,7 +94,7 @@ public class FavoriteBar {
 
         TextView nameText = itemView.findViewById(R.id.favorite_name);
         ImageButton editButton = itemView.findViewById(R.id.favorite_edit);
-        TextView pathText = itemView.findViewById(R.id.favorite_path);
+        PathView pathView = itemView.findViewById(R.id.favorite_path);
         ImageButton starIcon = itemView.findViewById(R.id.favorite_star);
         starIcon.setSelected(true);
 
@@ -110,7 +112,7 @@ public class FavoriteBar {
             }
         });
 
-        pathText.setText(getDisplayPath(itemState.path));
+        pathView.setPath(toSdcardPath(itemState.path), ROOT_SDCARD);
 
         starIcon.setOnClickListener(v -> {
             if (onFavoriteItemStarClicked != null) {

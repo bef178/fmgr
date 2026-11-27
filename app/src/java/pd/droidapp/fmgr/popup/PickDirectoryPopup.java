@@ -4,6 +4,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -18,14 +19,16 @@ import pd.droidapp.fmgr.util.FileProperties;
 import pd.droidapp.fmgr.view.ButtonState;
 import pd.droidapp.fmgr.view.FileItemAdapter;
 import pd.droidapp.fmgr.view.FileItemBar;
+import pd.droidapp.fmgr.view.PathBar;
 import pd.droidapp.fmgr.view.PopupBottomBar;
 import pd.droidapp.fmgr.view.PopupTitleBar;
-import pd.droidapp.fmgr.view.StatusBar;
-import pd.droidapp.fmgr.view.StatusBar.State;
 import pd.util.PathOps;
 
-import static pd.droidapp.fmgr.util.PathNavigator.CAPPING_DIRECTORY;
-import static pd.droidapp.fmgr.util.Util.getDisplayPath;
+import static pd.droidapp.fmgr.util.PathNavigator.CAPPING_SDCARD;
+import static pd.droidapp.fmgr.util.PathNavigator.ROOT_SDCARD;
+import static pd.droidapp.fmgr.util.PathNavigator.fromSdcardPath;
+import static pd.droidapp.fmgr.util.PathNavigator.toSdcardPath;
+import static pd.droidapp.fmgr.util.Util.getThemedColor;
 
 public class PickDirectoryPopup extends ProcessingPopup {
 
@@ -35,9 +38,10 @@ public class PickDirectoryPopup extends ProcessingPopup {
     private final String firstSource;
 
     // views
-    private final StatusBar statusBar;
+    private final PathBar pathBar;
     private final RecyclerView itemsView;
     private final FileItemAdapter itemAdapter;
+    private final SwipeRefreshLayout refreshView;
 
     // callbacks
     private Consumer<String> onDirectorySelected;
@@ -48,9 +52,14 @@ public class PickDirectoryPopup extends ProcessingPopup {
         this.firstSource = firstSource;
 
         // find views
-        statusBar = new StatusBar(contentView.findViewById(R.id.status_bar), R.drawable.ic_directory_24);
+        pathBar = new PathBar(contentView.findViewById(R.id.path_bar));
         itemsView = contentView.findViewById(R.id.popup_items_list);
         itemAdapter = new FileItemAdapter();
+        refreshView = contentView.findViewById(R.id.popup_refresh);
+
+        refreshView.setEnabled(false);
+        refreshView.setColorSchemeColors(
+                getThemedColor(context, com.google.android.material.R.attr.colorPrimary));
 
         // init views
         bottomBar.whenButtonClicked(id -> {
@@ -61,18 +70,8 @@ public class PickDirectoryPopup extends ProcessingPopup {
                 selfDialog.dismiss();
             }
         });
-        initStatusBar();
-        initItemsView();
-    }
-
-    @Override
-    protected void inflateContentView() {
-        super.inflateContentView();
-        LayoutInflater.from(context).inflate(R.layout.pick_directory_popup_content, contentView, true);
-    }
-
-    private void initStatusBar() {
-        statusBar.whenButtonClicked(id -> {
+        pathBar.whenPathSegmentClicked(path -> changeDirectory(fromSdcardPath(path), null));
+        pathBar.whenButtonClicked(id -> {
             if (id == R.drawable.ic_arrow_up_24) {
                 String child = targetDirectory;
                 changeDirectory(PathOps.singleton.dirname(child),
@@ -80,6 +79,13 @@ public class PickDirectoryPopup extends ProcessingPopup {
                                 child, context.getColor(R.color.purple_50))));
             }
         });
+        initItemsView();
+    }
+
+    @Override
+    protected void inflateContentView() {
+        super.inflateContentView();
+        LayoutInflater.from(context).inflate(R.layout.pick_directory_popup_content, contentView, true);
     }
 
     private void initItemsView() {
@@ -91,7 +97,14 @@ public class PickDirectoryPopup extends ProcessingPopup {
     private void changeDirectory(String directory, Runnable onCompleted) {
         saveScrollState(targetDirectory);
         targetDirectory = directory;
-        renderStatusBar(StatusBar.IconStatus.RUNNING);
+        boolean canGoUp = directory != null
+                && !CAPPING_SDCARD.equals(directory)
+                && !PathOps.singleton.dirname(directory).equals(directory);
+        pathBar.render(new PathBar.State(
+                toSdcardPath(directory),
+                ROOT_SDCARD,
+                new ButtonState(R.drawable.ic_arrow_up_24, true, canGoUp)));
+        refreshView.setRefreshing(true);
 
         if (worker != null) {
             worker.cancel();
@@ -115,7 +128,7 @@ public class PickDirectoryPopup extends ProcessingPopup {
             if (worker != current) {
                 return;
             }
-            renderStatusBar(StatusBar.IconStatus.IDLE);
+            refreshView.setRefreshing(false);
             itemAdapter.render(buildStates(listed), true);
             restoreScrollState(directory);
             if (onCompleted != null) {
@@ -160,19 +173,13 @@ public class PickDirectoryPopup extends ProcessingPopup {
         }
     }
 
-    private void renderStatusBar(StatusBar.IconStatus iconStatus) {
-        statusBar.render(new State(iconStatus,
-                getDisplayPath(targetDirectory),
-                new ButtonState(R.drawable.ic_arrow_up_24, true, !CAPPING_DIRECTORY.equals(targetDirectory)
-                        && !PathOps.singleton.dirname(targetDirectory).equals(targetDirectory))));
-    }
-
     public void whenDirectorySelected(Consumer<String> onDirectorySelected) {
         this.onDirectorySelected = onDirectorySelected;
     }
 
     @Override
     protected void onDismissing(Runnable continueDismiss) {
+        refreshView.setRefreshing(false);
         if (worker != null) {
             worker.cancel();
             worker = null; // late callbacks are dropped by the guards

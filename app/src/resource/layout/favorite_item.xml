@@ -39,13 +39,12 @@
 
         </LinearLayout>
 
-        <TextView
+        <pd.droidapp.fmgr.widget.PathView
             android:id="@+id/favorite_path"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="@color/grey_800"
-            android:textSize="11sp"
-            tools:text="fav_path" />
+            android:textSize="11sp" />
 
     </LinearLayout>
 

@@ -41,7 +41,6 @@ import pd.droidapp.fmgr.R;
 import pd.droidapp.fmgr.view.ButtonState;
 import pd.util.PathOps;
 
-import static pd.droidapp.fmgr.util.PathNavigator.CAPPING_DIRECTORY;
 import static pd.util.AsciiExtension.isDigit;
 
 public class Util {
@@ -128,22 +127,6 @@ public class Util {
         }
         animator.start();
         return animator;
-    }
-
-    /**
-     * display path for UI
-     * `/storage/emulated/0` => `/`
-     * `/storage/emulated/0/xxx` => `/xxx`
-     */
-    public static String getDisplayPath(String path) {
-        String rootPath = CAPPING_DIRECTORY;
-        if (path.equals(rootPath)) {
-            return "/";
-        }
-        if (path.startsWith(rootPath + "/")) {
-            return path.substring(rootPath.length());
-        }
-        return path;
     }
 
     public static FileProperties toFileProperties(String path) {
@@ -393,6 +376,7 @@ public class Util {
             }
             button.setVisibility(buttonState.visible ? View.VISIBLE : View.GONE);
             button.setEnabled(buttonState.enabled);
+            button.setSelected(buttonState.selected);
         }
 
         // sort without detach

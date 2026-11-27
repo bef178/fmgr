@@ -26,11 +26,13 @@ import pd.droidapp.fmgr.view.ButtonState;
 import pd.droidapp.fmgr.view.PopupBottomBar;
 import pd.droidapp.fmgr.view.PopupTitleBar;
 import pd.droidapp.fmgr.widget.ButtonScrollView;
+import pd.droidapp.fmgr.widget.PathView;
 import pd.util.FileOps;
 import pd.util.FileStat;
 
 import static pd.droidapp.fmgr.util.FileIconUtil.getDrawableId;
-import static pd.droidapp.fmgr.util.Util.getDisplayPath;
+import static pd.droidapp.fmgr.util.PathNavigator.ROOT_SDCARD;
+import static pd.droidapp.fmgr.util.PathNavigator.toSdcardPath;
 import static pd.droidapp.fmgr.util.Util.getThemedColor;
 import static pd.droidapp.fmgr.util.Util.scrollToEndAndBack;
 
@@ -43,7 +45,7 @@ public class InfoPopup extends ProcessingPopup {
 
     // views
     private final ImageView iconImageView;
-    private final TextView pathTextView;
+    private final PathView pathView;
     private final ButtonScrollView pathScrollView;
     private final LinearLayout rowsView;
     private final ImageView progressImageView;
@@ -54,7 +56,7 @@ public class InfoPopup extends ProcessingPopup {
         this.path = path;
 
         iconImageView = contentView.findViewById(R.id.info_popup_icon);
-        pathTextView = contentView.findViewById(R.id.info_popup_path);
+        pathView = contentView.findViewById(R.id.info_popup_path);
         pathScrollView = contentView.findViewById(R.id.info_popup_path_scroll);
         rowsView = contentView.findViewById(R.id.info_popup_rows);
         progressImageView = contentView.findViewById(R.id.info_popup_progress);
@@ -130,7 +132,7 @@ public class InfoPopup extends ProcessingPopup {
                             }
                             iconImageView.setImageBitmap(bitmap);
                         }));
-                pathTextView.setText(getDisplayPath(path));
+                pathView.setPath(toSdcardPath(path), ROOT_SDCARD);
                 String type = isDirectory
                         ? context.getString(R.string.mime_directory)
                         : mimeType;

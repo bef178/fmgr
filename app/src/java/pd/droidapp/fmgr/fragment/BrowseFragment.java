@@ -55,10 +55,10 @@ import pd.droidapp.fmgr.util.FavoritesStore;
 import pd.droidapp.fmgr.util.FileProperties;
 import pd.droidapp.fmgr.util.PathNavigator;
 import pd.droidapp.fmgr.view.ActionBar;
-import pd.droidapp.fmgr.view.BreadcrumbBar;
 import pd.droidapp.fmgr.view.ButtonState;
 import pd.droidapp.fmgr.view.FileItemAdapter;
 import pd.droidapp.fmgr.view.FileItemBar;
+import pd.droidapp.fmgr.view.PathBar;
 import pd.droidapp.fmgr.view.SelectionBar;
 import pd.droidapp.glry.GlryActivity;
 import pd.util.FileOps;
@@ -66,13 +66,16 @@ import pd.util.FileStat;
 import pd.util.PathOps;
 
 import static pd.droidapp.fmgr.util.FileIconUtil.getDrawableId;
+import static pd.droidapp.fmgr.util.PathNavigator.ROOT_SDCARD;
+import static pd.droidapp.fmgr.util.PathNavigator.fromSdcardPath;
+import static pd.droidapp.fmgr.util.PathNavigator.toSdcardPath;
 import static pd.droidapp.fmgr.util.Util.getSizeString;
 import static pd.droidapp.fmgr.util.Util.getThemedColor;
 
 public class BrowseFragment extends Fragment {
 
     private FavoritesStore favoritesStore;
-    private BreadcrumbBar breadcrumbBar;
+    private PathBar pathBar;
     private ActionBar actionBar;
     private SelectionBar selectionBar;
     private SwipeRefreshLayout swipeRefreshView;
@@ -109,9 +112,13 @@ public class BrowseFragment extends Fragment {
         View view = inflater.inflate(R.layout.browse_fragment, container, false);
 
         favoritesStore = new FavoritesStore(requireContext());
-        breadcrumbBar = new BreadcrumbBar(view.findViewById(R.id.breadcrumbs_bar));
-        breadcrumbBar.whenBreadcrumbItemClicked(this::navigateToDirectory);
-        breadcrumbBar.whenStarIconClicked(this::toggleFavorite);
+        pathBar = new PathBar(view.findViewById(R.id.path_bar));
+        pathBar.whenPathSegmentClicked(path -> navigateToDirectory(fromSdcardPath(path)));
+        pathBar.whenButtonClicked(id -> {
+            if (id == R.drawable.ic_star_24) {
+                toggleFavorite();
+            }
+        });
 
         ImageButton homeButton = view.findViewById(R.id.action_home);
         homeButton.setOnClickListener(v -> ((FirstFragment) requireParentFragment()).showHomeFragment());
@@ -187,7 +194,7 @@ public class BrowseFragment extends Fragment {
     }
 
     private void refresh(Runnable onComplete) {
-        renderBreadcrumbsBar();
+        renderPathBar();
         String directory = navigator.getCurrentDirectory();
         if (currentScrollState != null && !items.isEmpty()) {
             saveScrollState(currentScrollState);
@@ -307,9 +314,12 @@ public class BrowseFragment extends Fragment {
         itemAdapter.render(new FileItemAdapter.ScrollToAndHighlightEvent(path, peakColor));
     }
 
-    private void renderBreadcrumbsBar() {
+    private void renderPathBar() {
         String currentDirectory = navigator.getCurrentDirectory();
-        breadcrumbBar.render(new BreadcrumbBar.State(currentDirectory, favoritesStore.contains(currentDirectory)));
+        pathBar.render(new PathBar.State(
+                toSdcardPath(currentDirectory),
+                ROOT_SDCARD,
+                new ButtonState(R.drawable.ic_star_24, true, true, favoritesStore.contains(currentDirectory))));
     }
 
     private void renderActionBar() {
@@ -485,7 +495,7 @@ public class BrowseFragment extends Fragment {
     public void onResume() {
         super.onResume();
         if (navigator.getCurrentDirectory() != null) {
-            renderBreadcrumbsBar();
+            renderPathBar();
             if (mightGrantedAllFilesAccess) {
                 mightGrantedAllFilesAccess = false;
                 refresh();
@@ -605,7 +615,10 @@ public class BrowseFragment extends Fragment {
         } else {
             favoritesStore.put(currentDirectory);
         }
-        breadcrumbBar.render(new BreadcrumbBar.State(currentDirectory, favoritesStore.contains(currentDirectory)));
+        pathBar.render(new PathBar.State(
+                toSdcardPath(currentDirectory),
+                ROOT_SDCARD,
+                new ButtonState(R.drawable.ic_star_24, true, true, favoritesStore.contains(currentDirectory))));
     }
 
     private void onItemClicked(String path) {

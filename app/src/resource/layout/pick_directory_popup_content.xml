@@ -1,15 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <include layout="@layout/status_bar" />
+    <include layout="@layout/path_bar" />
 
-    <pd.droidapp.fmgr.widget.FastScrollRecyclerView
-        android:id="@+id/popup_items_list"
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/popup_refresh"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:divider="@drawable/item_divider"
-        android:scrollbarStyle="insideOverlay"
-        android:scrollbars="vertical" />
+        android:layout_weight="1">
+
+        <pd.droidapp.fmgr.widget.FastScrollRecyclerView
+            android:id="@+id/popup_items_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@drawable/item_divider"
+            android:scrollbarStyle="insideOverlay"
+            android:scrollbars="vertical" />
+
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
 </merge>

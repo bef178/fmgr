@@ -1,16 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/breadcrumbs_bar"
+    android:id="@+id/path_bar"
     android:layout_width="match_parent"
     android:layout_height="36dp"
     android:background="@color/purple_50"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="18dp"
-    android:paddingTop="0dp"
+    android:paddingStart="21dp"
     android:paddingEnd="12dp"
-    android:paddingBottom="0dp"
     android:visibility="gone">
 
     <pd.droidapp.fmgr.widget.ButtonScrollView
@@ -22,20 +19,21 @@
         android:paddingBottom="2dp"
         android:scrollbars="horizontal">
 
-        <LinearLayout
-            android:id="@+id/breadcrumbs_container"
+        <pd.droidapp.fmgr.widget.PathView
+            android:id="@+id/path_view"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal" />
+            android:layout_gravity="center_vertical"
+            android:textColor="?attr/colorOnBackground"
+            android:textSize="12sp" />
 
     </pd.droidapp.fmgr.widget.ButtonScrollView>
 
-    <ImageButton
-        android:id="@+id/fav_icon"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:src="@drawable/ic_star_24"
-        tools:ignore="ContentDescription" />
+    <LinearLayout
+        android:id="@+id/path_buttons"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal" />
 
 </LinearLayout>

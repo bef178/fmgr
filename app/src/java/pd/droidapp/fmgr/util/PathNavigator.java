@@ -12,7 +12,30 @@ public class PathNavigator implements Serializable {
 
     private static final long serialVersionUID = -1;
 
-    public static final String CAPPING_DIRECTORY = Environment.getExternalStorageDirectory().getPath();
+    public static final String CAPPING_SDCARD = Environment.getExternalStorageDirectory().getPath();
+    public static final String ROOT_SDCARD = "/sdcard";
+
+    public static String toSdcardPath(String path) {
+        if (path != null) {
+            if (path.equals(CAPPING_SDCARD)) {
+                return ROOT_SDCARD;
+            } else if (path.startsWith(CAPPING_SDCARD + "/")) {
+                return ROOT_SDCARD + path.substring(CAPPING_SDCARD.length());
+            }
+        }
+        return null;
+    }
+
+    public static String fromSdcardPath(String sdcardPath) {
+        if (sdcardPath != null) {
+            if (sdcardPath.equals(ROOT_SDCARD)) {
+                return CAPPING_SDCARD;
+            } else if (sdcardPath.startsWith(ROOT_SDCARD + "/")) {
+                return CAPPING_SDCARD + sdcardPath.substring(ROOT_SDCARD.length());
+            }
+        }
+        return null;
+    }
 
     private DirectoryScrollState current;
     private final Stack<DirectoryScrollState> backStack = new Stack<>();
@@ -113,7 +136,7 @@ public class PathNavigator implements Serializable {
         }
         String path = directory;
         while (true) {
-            if (CAPPING_DIRECTORY.equals(path)) {
+            if (CAPPING_SDCARD.equals(path)) {
                 return null;
             }
             String parent = PathOps.singleton.dirname(path);

@@ -35,13 +35,15 @@ import pd.droidapp.fmgr.view.PopupBottomBar;
 import pd.droidapp.fmgr.view.PopupTitleBar;
 import pd.droidapp.fmgr.view.StatusBar;
 import pd.droidapp.fmgr.view.StatusBar.State;
+import pd.droidapp.fmgr.widget.PathView;
 import pd.util.PathOps;
 
-import static pd.droidapp.fmgr.view.FileItemBar.ProcessingStatus;
-import static pd.droidapp.fmgr.util.Util.getDisplayPath;
 import static pd.droidapp.fmgr.util.FileIconUtil.getDrawableId;
+import static pd.droidapp.fmgr.util.PathNavigator.ROOT_SDCARD;
+import static pd.droidapp.fmgr.util.PathNavigator.toSdcardPath;
 import static pd.droidapp.fmgr.util.Util.scrollToEndAndBack;
 import static pd.droidapp.fmgr.util.Util.scrollToIndex;
+import static pd.droidapp.fmgr.view.FileItemBar.ProcessingStatus;
 
 public class PastePopup extends ProcessingPopup {
 
@@ -53,7 +55,7 @@ public class PastePopup extends ProcessingPopup {
 
     // views
     private final StatusBar statusBar;
-    private final TextView targetDirectoryTextView;
+    private final PathView targetDirectoryPathView;
     private final HorizontalScrollView targetDirectoryScrollView;
     private final ImageButton changeDirectoryButton;
     private final TextView resolutionSummaryTextView;
@@ -84,7 +86,7 @@ public class PastePopup extends ProcessingPopup {
         this.startDirectory = PathOps.singleton.dirname(this.srcItems.get(0).path);
 
         statusBar = new StatusBar(contentView.findViewById(R.id.status_bar), preset.drawableId);
-        targetDirectoryTextView = contentView.findViewById(R.id.target_directory);
+        targetDirectoryPathView = contentView.findViewById(R.id.target_directory);
         targetDirectoryScrollView = contentView.findViewById(R.id.target_directory_scroll);
         changeDirectoryButton = contentView.findViewById(R.id.change_directory);
         resolutionSummaryTextView = contentView.findViewById(R.id.resolution_summary);
@@ -131,7 +133,7 @@ public class PastePopup extends ProcessingPopup {
     }
 
     private void invalidatePasteOptions() {
-        targetDirectoryTextView.setText(getDisplayPath(dstDirectory));
+        targetDirectoryPathView.setPath(toSdcardPath(dstDirectory), ROOT_SDCARD);
         boolean inPlace = srcItems.stream()
                 .allMatch(item -> dstDirectory.equals(PathOps.singleton.dirname(item.path)));
         mergeDirectoriesCheckBox.setChecked(!inPlace);
