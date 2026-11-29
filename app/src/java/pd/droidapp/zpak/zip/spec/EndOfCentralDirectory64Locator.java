@@ -1,4 +1,4 @@
-package pd.droidapp.fmgr.fileheader.zip;
+package pd.droidapp.zpak.zip.spec;
 
 public final class EndOfCentralDirectory64Locator {
 
@@ -14,7 +14,7 @@ public final class EndOfCentralDirectory64Locator {
     // [16,19] 总盘数
     public final int totalDisks;
 
-    EndOfCentralDirectory64Locator(int eocd64DiskNumber, long eocd64Offset, int totalDisks) {
+    public EndOfCentralDirectory64Locator(int eocd64DiskNumber, long eocd64Offset, int totalDisks) {
         this.eocd64DiskNumber = eocd64DiskNumber;
         this.eocd64Offset = eocd64Offset;
         this.totalDisks = totalDisks;

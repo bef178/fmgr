@@ -1,4 +1,4 @@
-package pd.droidapp.fmgr.fileheader.zip;
+package pd.droidapp.zpak.zip.spec;
 
 // 分卷首卷开头的 spanning marker；固定 4 字节，后面紧跟本地文件头
 public final class SpanningMarker {
@@ -11,7 +11,7 @@ public final class SpanningMarker {
 
     public final boolean temporary;
 
-    SpanningMarker(boolean temporary) {
+    public SpanningMarker(boolean temporary) {
         this.temporary = temporary;
     }
 }

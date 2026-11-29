@@ -1,4 +1,4 @@
-package pd.droidapp.fmgr.fileheader.zip;
+package pd.droidapp.zpak.zip.spec;
 
 // 通用位标记 bit 3 置位时跟在条目数据之后；签名可省略
 public final class DataDescriptor {
@@ -17,7 +17,7 @@ public final class DataDescriptor {
     // 解压后大小
     public final long uncompressedSize;
 
-    DataDescriptor(boolean hasSignature, long crc32, long compressedSize, long uncompressedSize) {
+    public DataDescriptor(boolean hasSignature, long crc32, long compressedSize, long uncompressedSize) {
         this.hasSignature = hasSignature;
         this.crc32 = crc32;
         this.compressedSize = compressedSize;

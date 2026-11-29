@@ -1,4 +1,4 @@
-package pd.droidapp.fmgr.fileheader.zip;
+package pd.droidapp.zpak.zip.spec;
 
 public final class LocalFileHeader {
 
@@ -41,7 +41,7 @@ public final class LocalFileHeader {
 
     public final DataDescriptor dataDescriptor;
 
-    LocalFileHeader(int minVersionToExtract, int generalPurposeBitFlags, int compressionMethod,
+    public LocalFileHeader(int minVersionToExtract, int generalPurposeBitFlags, int compressionMethod,
             int lastModFileTime, int lastModFileDate, long crc32, long compressedSize,
             long uncompressedSize, int fileNameLength, int extraFieldLength, String fileName,
             byte[] extraField, DataDescriptor dataDescriptor) {

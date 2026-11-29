@@ -1,4 +1,4 @@
-package pd.droidapp.fmgr.fileheader.zip;
+package pd.droidapp.zpak.zip.spec;
 
 // archive extra data record
 public final class ArchiveExtraDataRecord {
@@ -8,7 +8,7 @@ public final class ArchiveExtraDataRecord {
 
     public final byte[] data;
 
-    ArchiveExtraDataRecord(byte[] data) {
+    public ArchiveExtraDataRecord(byte[] data) {
         this.data = data;
     }
 }

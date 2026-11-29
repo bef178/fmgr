@@ -1,4 +1,4 @@
-package pd.droidapp.fmgr.fileheader.zip;
+package pd.droidapp.zpak.zip.spec;
 
 public final class CentralDirectoryRecord {
 
@@ -59,7 +59,7 @@ public final class CentralDirectoryRecord {
 
     public final byte[] fileComment;
 
-    CentralDirectoryRecord(int versionCreated, int minVersionToExtract, int generalPurposeBitFlags,
+    public CentralDirectoryRecord(int versionCreated, int minVersionToExtract, int generalPurposeBitFlags,
             int compressionMethod, int lastModFileTime, int lastModFileDate, long crc32,
             long compressedSize, long uncompressedSize, int fileNameLength, int extraFieldLength,
             int fileCommentLength, int startDiskNumber, int internalFileAttributes, long externalFileAttributes,

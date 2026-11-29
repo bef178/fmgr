@@ -1,4 +1,4 @@
-package pd.droidapp.fmgr.fileheader.zip;
+package pd.droidapp.zpak.zip.spec;
 
 public final class EndOfCentralDirectory {
 
@@ -28,7 +28,7 @@ public final class EndOfCentralDirectory {
 
     public final byte[] comment;
 
-    EndOfCentralDirectory(int diskNumber, int centralDirectoryDiskNumber,
+    public EndOfCentralDirectory(int diskNumber, int centralDirectoryDiskNumber,
             int numCentralDirectoryRecordsOnDisk, int numCentralDirectoryRecords,
             long centralDirectoryLength, long centralDirectoryOffset, int commentLength, byte[] comment) {
         this.diskNumber = diskNumber;

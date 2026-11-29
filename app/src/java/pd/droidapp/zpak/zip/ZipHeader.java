@@ -1,8 +1,18 @@
-package pd.droidapp.fmgr.fileheader.zip;
+package pd.droidapp.zpak.zip;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+
+import pd.droidapp.zpak.zip.spec.ArchiveDecryptionHeader;
+import pd.droidapp.zpak.zip.spec.ArchiveExtraDataRecord;
+import pd.droidapp.zpak.zip.spec.CentralDirectoryRecord;
+import pd.droidapp.zpak.zip.spec.DigitalSignature;
+import pd.droidapp.zpak.zip.spec.EndOfCentralDirectory;
+import pd.droidapp.zpak.zip.spec.EndOfCentralDirectory64;
+import pd.droidapp.zpak.zip.spec.EndOfCentralDirectory64Locator;
+import pd.droidapp.zpak.zip.spec.LocalFileHeader;
+import pd.droidapp.zpak.zip.spec.SpanningMarker;
 
 public final class ZipHeader {
 

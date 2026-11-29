@@ -1,4 +1,4 @@
-package pd.droidapp.fmgr.fileheader.zip;
+package pd.droidapp.zpak.zip.spec;
 
 // ZIP64 end of central directory record
 public final class EndOfCentralDirectory64 {
@@ -36,7 +36,7 @@ public final class EndOfCentralDirectory64 {
     // [56,56+recordLength-44) 扩展数据；为零长度时为空数组，过大未读取时为 null
     public final byte[] extensibleData;
 
-    EndOfCentralDirectory64(long recordLength, int versionCreated, int minVersionToExtract,
+    public EndOfCentralDirectory64(long recordLength, int versionCreated, int minVersionToExtract,
             int diskNumber, int centralDirectoryDiskNumber, long numCentralDirectoryRecordsOnDisk,
             long numCentralDirectoryRecords, long centralDirectoryLength, long centralDirectoryOffset,
             byte[] extensibleData) {

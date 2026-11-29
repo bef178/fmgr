@@ -1,10 +1,13 @@
-package pd.droidapp.fmgr.fileheader.zip;
+package pd.droidapp.zpak.zip;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
+
+import pd.droidapp.zpak.zip.spec.CentralDirectoryRecord;
+import pd.droidapp.zpak.zip.spec.LocalFileHeader;
 
 public final class ZipReader {
 

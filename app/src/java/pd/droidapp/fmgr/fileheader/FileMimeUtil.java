@@ -15,7 +15,7 @@ import pd.droidapp.fmgr.fileheader.png.PngReader;
 import pd.droidapp.fmgr.fileheader.riff.RiffReader;
 import pd.droidapp.fmgr.fileheader.tar.TarReader;
 import pd.droidapp.fmgr.fileheader.xml.XmlReader;
-import pd.droidapp.fmgr.fileheader.zip.ZipReader;
+import pd.droidapp.zpak.zip.ZipReader;
 
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.bytesStartsWith;
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt16LittleEndian;

@@ -1,4 +1,4 @@
-package pd.droidapp.fmgr.fileheader.zip;
+package pd.droidapp.zpak.zip;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
@@ -6,6 +6,17 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+
+import pd.droidapp.zpak.zip.spec.ArchiveDecryptionHeader;
+import pd.droidapp.zpak.zip.spec.ArchiveExtraDataRecord;
+import pd.droidapp.zpak.zip.spec.CentralDirectoryRecord;
+import pd.droidapp.zpak.zip.spec.DataDescriptor;
+import pd.droidapp.zpak.zip.spec.DigitalSignature;
+import pd.droidapp.zpak.zip.spec.EndOfCentralDirectory;
+import pd.droidapp.zpak.zip.spec.EndOfCentralDirectory64;
+import pd.droidapp.zpak.zip.spec.EndOfCentralDirectory64Locator;
+import pd.droidapp.zpak.zip.spec.LocalFileHeader;
+import pd.droidapp.zpak.zip.spec.SpanningMarker;
 
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.bytesStartsWith;
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt16LittleEndian;

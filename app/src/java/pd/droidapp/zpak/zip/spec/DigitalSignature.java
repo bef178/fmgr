@@ -1,4 +1,4 @@
-package pd.droidapp.fmgr.fileheader.zip;
+package pd.droidapp.zpak.zip.spec;
 
 // central directory digital signature
 public final class DigitalSignature {
@@ -8,7 +8,7 @@ public final class DigitalSignature {
 
     public final byte[] data;
 
-    DigitalSignature(byte[] data) {
+    public DigitalSignature(byte[] data) {
         this.data = data;
     }
 }
