@@ -3,13 +3,13 @@ package pd.droidapp.zpak.zip.spec;
 public final class LocalFileHeader {
 
     // byte [0,3]
-    public static final int[] SIGNATURE = new int[] {'P', 'K', 3, 4};
+    public static final int[] SIGNATURE = new int[] {'P', 'K', 0x03, 0x04};
 
     // [4,5] 解压所需的最低版本
     public final int minVersionToExtract;
 
     // [6,7] 通用位标记
-    public final int generalPurposeBitFlags;
+    public final int generalPurposeBitFlag;
 
     // [8,9] 压缩方法
     public final int compressionMethod;
@@ -35,18 +35,16 @@ public final class LocalFileHeader {
     // [28,29] 扩展字段长度
     public final int extraFieldLength;
 
-    public final String fileName;
+    public final byte[] fileName;
 
     public final byte[] extraField;
 
-    public final DataDescriptor dataDescriptor;
-
-    public LocalFileHeader(int minVersionToExtract, int generalPurposeBitFlags, int compressionMethod,
+    public LocalFileHeader(int minVersionToExtract, int generalPurposeBitFlag, int compressionMethod,
             int lastModFileTime, int lastModFileDate, long crc32, long compressedSize,
-            long uncompressedSize, int fileNameLength, int extraFieldLength, String fileName,
-            byte[] extraField, DataDescriptor dataDescriptor) {
+            long uncompressedSize, int fileNameLength, int extraFieldLength, byte[] fileName,
+            byte[] extraField) {
         this.minVersionToExtract = minVersionToExtract;
-        this.generalPurposeBitFlags = generalPurposeBitFlags;
+        this.generalPurposeBitFlag = generalPurposeBitFlag;
         this.compressionMethod = compressionMethod;
         this.lastModFileTime = lastModFileTime;
         this.lastModFileDate = lastModFileDate;
@@ -57,7 +55,6 @@ public final class LocalFileHeader {
         this.extraFieldLength = extraFieldLength;
         this.fileName = fileName;
         this.extraField = extraField;
-        this.dataDescriptor = dataDescriptor;
     }
 
     public int recordLength() {

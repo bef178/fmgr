@@ -54,7 +54,7 @@ adb shell am start -n pd.droidapp.fmgr/.FmgrActivity
 
 # glry
 
-A image viewer.
+An image viewer.
 
 ## feature
 
@@ -62,3 +62,7 @@ A image viewer.
 - 双指缩放旋转
 - 三指翻页
 - 双击在默认比例及 1:1 之间切换
+
+# zpak
+
+zip 格式定义详见 https://pkware.com/documents/casestudies/APPNOTE.TXT

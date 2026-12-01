@@ -8,6 +8,7 @@ import java.util.zip.Inflater;
 
 import pd.droidapp.zpak.zip.spec.CentralDirectoryRecord;
 import pd.droidapp.zpak.zip.spec.LocalFileHeader;
+import pd.droidapp.zpak.zip.spec.LocalFileRecord;
 
 public final class ZipReader {
 
@@ -17,12 +18,8 @@ public final class ZipReader {
     public final ZipHeader header;
 
     public ZipReader(String path) {
-        this(path, null);
-    }
-
-    public ZipReader(String path, byte[] head) {
         this.path = path;
-        this.header = new ZipParser(path, head).parse();
+        this.header = new ZipParser(path).parse();
     }
 
     public int indexOf(String entryName) {
@@ -30,7 +27,8 @@ public final class ZipReader {
             return -1;
         }
         for (int i = 0; i < header.centralDirectoryRecords.size(); i++) {
-            if (entryName.equals(header.centralDirectoryRecords.get(i).fileName)) {
+            CentralDirectoryRecord record = header.centralDirectoryRecords.get(i);
+            if (entryName.equals(new String(record.fileName, StandardCharsets.UTF_8))) {
                 return i;
             }
         }
@@ -46,7 +44,7 @@ public final class ZipReader {
             return false;
         }
         for (CentralDirectoryRecord record : header.centralDirectoryRecords) {
-            if (record.fileName.startsWith(prefix)) {
+            if (new String(record.fileName, StandardCharsets.UTF_8).startsWith(prefix)) {
                 return true;
             }
         }
@@ -65,17 +63,21 @@ public final class ZipReader {
      * Returns the decompressed content or `null` if encrypted, decompression failed or size exceeds `Integer.MAX_VALUE`, etc
      */
     public byte[] readEntry(int index) {
-        if (header == null || header.centralDirectoryRecords == null || header.localFileHeaders == null
+        if (header == null || header.centralDirectoryRecords == null || header.localFileRecords == null
                 || index < 0 || index >= header.centralDirectoryRecords.size()
-                || index >= header.localFileHeaders.size()) {
+                || index >= header.localFileRecords.size()) {
             return null;
         }
         CentralDirectoryRecord record = header.centralDirectoryRecords.get(index);
-        if ((record.generalPurposeBitFlags & 0x0001) != 0
-                || (record.generalPurposeBitFlags & 0x0040) != 0) {
+        if ((record.generalPurposeBitFlag & 0x0001) != 0
+                || (record.generalPurposeBitFlag & 0x0040) != 0) {
             return null;    // 已加密
         }
-        LocalFileHeader localFileHeader = header.localFileHeaders.get(index);
+        LocalFileRecord localFileRecord = header.localFileRecords.get(index);
+        if (localFileRecord == null) {
+            return null;
+        }
+        LocalFileHeader localFileHeader = localFileRecord.localFileHeader;
         if (localFileHeader == null) {
             return null;
         }

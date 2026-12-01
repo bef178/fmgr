@@ -147,7 +147,7 @@ public final class FileMimeUtil {
             return mime;
         }
 
-        mime = new ZipReader(path, head).getMimeType();
+        mime = new ZipReader(path).getMimeType();
         if (mime != null) {
             return mime;
         }

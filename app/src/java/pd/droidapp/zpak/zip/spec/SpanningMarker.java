@@ -1,17 +1,19 @@
 package pd.droidapp.zpak.zip.spec;
 
-// 分卷首卷开头的 spanning marker；固定 4 字节，后面紧跟本地文件头
+/**
+ * 只出现在分卷（multi-disk）归档的第一卷/第一盘开头，位于第一个本地文件头之前
+ * 普通的单文件 ZIP 没有这个标记
+ */
 public final class SpanningMarker {
 
-    // byte [0,3]
-    public static final int[] SIGNATURE = new int[] {'P', 'K', 7, 8};
+    public static final int[] SIGNATURE = new int[] {'P', 'K', 0x07, 0x08};
 
-    // 只用了一段时的临时标记
     public static final int[] TEMPORARY_SIGNATURE = new int[] {'P', 'K', '0', '0'};
 
-    public final boolean temporary;
+    // byte [0,4)
+    public final byte[] signature;
 
-    public SpanningMarker(boolean temporary) {
-        this.temporary = temporary;
+    public SpanningMarker(byte[] signature) {
+        this.signature = signature;
     }
 }

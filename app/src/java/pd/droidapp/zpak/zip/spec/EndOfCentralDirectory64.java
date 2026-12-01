@@ -1,6 +1,5 @@
 package pd.droidapp.zpak.zip.spec;
 
-// ZIP64 end of central directory record
 public final class EndOfCentralDirectory64 {
 
     // byte [0,3]

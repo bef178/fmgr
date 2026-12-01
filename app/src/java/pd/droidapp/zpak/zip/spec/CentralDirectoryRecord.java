@@ -3,7 +3,7 @@ package pd.droidapp.zpak.zip.spec;
 public final class CentralDirectoryRecord {
 
     // byte [0,3]
-    public static final int[] SIGNATURE = new int[] {'P', 'K', 1, 2};
+    public static final int[] SIGNATURE = new int[] {'P', 'K', 0x01, 0x02};
 
     // [4,5] 创建该条目的版本
     public final int versionCreated;
@@ -12,7 +12,7 @@ public final class CentralDirectoryRecord {
     public final int minVersionToExtract;
 
     // [8,9] 通用位标记
-    public final int generalPurposeBitFlags;
+    public final int generalPurposeBitFlag;
 
     // [10,11] 压缩方法
     public final int compressionMethod;
@@ -53,20 +53,20 @@ public final class CentralDirectoryRecord {
     // [42,45] 本地文件头偏移（相对于 `startDiskNumber` 那张盘的开头）
     public final long localFileHeaderOffset;
 
-    public final String fileName;
+    public final byte[] fileName;
 
     public final byte[] extraField;
 
     public final byte[] fileComment;
 
-    public CentralDirectoryRecord(int versionCreated, int minVersionToExtract, int generalPurposeBitFlags,
+    public CentralDirectoryRecord(int versionCreated, int minVersionToExtract, int generalPurposeBitFlag,
             int compressionMethod, int lastModFileTime, int lastModFileDate, long crc32,
             long compressedSize, long uncompressedSize, int fileNameLength, int extraFieldLength,
             int fileCommentLength, int startDiskNumber, int internalFileAttributes, long externalFileAttributes,
-            long localFileHeaderOffset, String fileName, byte[] extraField, byte[] fileComment) {
+            long localFileHeaderOffset, byte[] fileName, byte[] extraField, byte[] fileComment) {
         this.versionCreated = versionCreated;
         this.minVersionToExtract = minVersionToExtract;
-        this.generalPurposeBitFlags = generalPurposeBitFlags;
+        this.generalPurposeBitFlag = generalPurposeBitFlag;
         this.compressionMethod = compressionMethod;
         this.lastModFileTime = lastModFileTime;
         this.lastModFileDate = lastModFileDate;

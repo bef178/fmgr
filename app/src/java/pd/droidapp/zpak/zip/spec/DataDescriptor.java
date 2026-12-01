@@ -1,26 +1,39 @@
 package pd.droidapp.zpak.zip.spec;
 
-// 通用位标记 bit 3 置位时跟在条目数据之后；签名可省略
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt32LittleEndian;
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt63LittleEndian;
+
+/**
+ * 当 LFH.generalPurposeBitFlag bit-3 设为 1 时才有此结构
+ * 常见于流式打包，生成 LFH 时文件大小和校验值未知，压缩完后补写于此
+ */
 public final class DataDescriptor {
 
-    // 可选的 4 字节签名，不出现时其后的字段依次前移
-    public static final int[] SIGNATURE = new int[] {'P', 'K', 7, 8};
+    // optional
+    public static final int[] SIGNATURE = new int[] {'P', 'K', 0x07, 0x08};
 
-    public final boolean hasSignature;
+    public final boolean signatureSpecified;
 
-    // [0,3] 或 [4,7] CRC-32
-    public final long crc32;
+    public final byte[] data;
 
-    // 压缩后大小
-    public final long compressedSize;
+    public DataDescriptor(boolean signatureSpecified, byte[] data) {
+        this.signatureSpecified = signatureSpecified;
+        this.data = data;
+    }
 
-    // 解压后大小
-    public final long uncompressedSize;
+    public long crc32() {
+        return readUnsignedInt32LittleEndian(data, 0);
+    }
 
-    public DataDescriptor(boolean hasSignature, long crc32, long compressedSize, long uncompressedSize) {
-        this.hasSignature = hasSignature;
-        this.crc32 = crc32;
-        this.compressedSize = compressedSize;
-        this.uncompressedSize = uncompressedSize;
+    public long compressedSize() {
+        return data.length == 20
+                ? readUnsignedInt63LittleEndian(data, 4)
+                : readUnsignedInt32LittleEndian(data, 4);
+    }
+
+    public long uncompressedSize() {
+        return data.length == 20
+                ? readUnsignedInt63LittleEndian(data, 12)
+                : readUnsignedInt32LittleEndian(data, 8);
     }
 }
