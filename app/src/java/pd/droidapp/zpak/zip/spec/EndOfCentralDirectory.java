@@ -1,43 +1,93 @@
 package pd.droidapp.zpak.zip.spec;
 
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.bytesStartsWith;
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt16LittleEndian;
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt32LittleEndian;
+
 public final class EndOfCentralDirectory {
 
-    // byte [0,3]
+    // required
     public static final int[] SIGNATURE = new int[] {'P', 'K', 0x05, 0x06};
 
-    // [4,5] 当前盘号。在不分卷的普通 ZIP 中，该值固定为 0
-    public final int diskNumber;
+    public static boolean validate(byte[] a, int i) {
+        return a != null && i >= 0 && i + 22 <= a.length
+                && bytesStartsWith(a, i, SIGNATURE)
+                && i + 22 + readUnsignedInt16LittleEndian(a, i + 20) == a.length;
+    }
 
-    // [6,7] 中央目录开始的盘号。在不分卷的普通 ZIP 中，该值固定为 0
-    public final int centralDirectoryDiskNumber;
+    /**
+     * 将 zip 视为单一的 byte[] 时，此为 EOCD 的起始偏移
+     */
+    public final long offset;
 
-    // [8,9] 本盘上的中央目录记录数；对应条目的本地头可以在别的盘上
-    public final int numCentralDirectoryRecordsOnDisk;
+    public final byte[] data;
 
-    // [10,11] 中央目录记录总数。整个 ZIP 压缩包内包含的文件和文件夹总数
-    public final int numCentralDirectoryRecords;
+    public EndOfCentralDirectory(long offset, byte[] data) {
+        this.offset = offset;
+        this.data = data;
+    }
 
-    // [12,15] 中央目录的总大小（字节数），含目录内的其他记录；加密目录时为加密后的长度
-    public final long centralDirectoryLength;
+    /**
+     * byte 4,+2
+     * 分卷的卷号，以 0 起始。若不分卷，为 0
+     */
+    public int diskNumber() {
+        return readUnsignedInt16LittleEndian(data, 4);
+    }
 
-    // [16,19] 中央目录的起始偏移，相对中央目录所在盘的开头。ZIP64 时为 0xFFFFFFFF，真实值在 EOCD64；加密目录时可能指向解密头
-    public final long centralDirectoryDiskOffset;
+    /**
+     * byte 6,+2
+     * CD 所在的卷的卷号
+     */
+    public int centralDirectoryDiskNumber() {
+        return readUnsignedInt16LittleEndian(data, 6);
+    }
 
-    // [20,21] 注释的字节数
-    public final int commentLength;
+    /**
+     * byte 8,+2
+     * 本卷上的 CDR 数量。CD 可以跨卷但 CDR 不可以跨卷
+     */
+    public int numCentralDirectoryRecordsOnDisk() {
+        return readUnsignedInt16LittleEndian(data, 8);
+    }
 
-    public final byte[] comment;
+    /**
+     * byte 10,+2
+     * CDR 总数量
+     */
+    public int numCentralDirectoryRecords() {
+        return readUnsignedInt16LittleEndian(data, 10);
+    }
 
-    public EndOfCentralDirectory(int diskNumber, int centralDirectoryDiskNumber,
-            int numCentralDirectoryRecordsOnDisk, int numCentralDirectoryRecords,
-            long centralDirectoryLength, long centralDirectoryDiskOffset, int commentLength, byte[] comment) {
-        this.diskNumber = diskNumber;
-        this.centralDirectoryDiskNumber = centralDirectoryDiskNumber;
-        this.numCentralDirectoryRecordsOnDisk = numCentralDirectoryRecordsOnDisk;
-        this.numCentralDirectoryRecords = numCentralDirectoryRecords;
-        this.centralDirectoryLength = centralDirectoryLength;
-        this.centralDirectoryDiskOffset = centralDirectoryDiskOffset;
-        this.commentLength = commentLength;
-        this.comment = comment;
+    /**
+     * byte 12,+4
+     * CD 的字节数。加密时为加密后的字节数
+     */
+    public long centralDirectoryLength() {
+        return readUnsignedInt32LittleEndian(data, 12);
+    }
+
+    /**
+     * byte 16,+4
+     * CD 相对于其所在的卷的起始偏移。若 zip64，为 0xFFFFFFFF。
+     */
+    public long centralDirectoryDiskOffset() {
+        return readUnsignedInt32LittleEndian(data, 16);
+    }
+
+    /**
+     * byte 20,+2
+     */
+    public int commentLength() {
+        return readUnsignedInt16LittleEndian(data, 20);
+    }
+
+    public boolean isZip64() {
+        return diskNumber() == 0xFFFF
+                || centralDirectoryDiskNumber() == 0xFFFF
+                || numCentralDirectoryRecordsOnDisk() == 0xFFFF
+                || numCentralDirectoryRecords() == 0xFFFF
+                || centralDirectoryLength() == 0xFFFFFFFFL
+                || centralDirectoryDiskOffset() == 0xFFFFFFFFL;
     }
 }

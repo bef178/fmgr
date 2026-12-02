@@ -1,22 +1,48 @@
 package pd.droidapp.zpak.zip.spec;
 
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.bytesStartsWith;
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt32LittleEndian;
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt63LittleEndian;
+
 public final class EndOfCentralDirectory64Locator {
 
-    // byte [0,3]
-    public static final int[] SIGNATURE = new int[] {'P', 'K', 6, 7};
+    // required
+    private static final int[] SIGNATURE = new int[] {'P', 'K', 0x06, 0x07};
 
-    // [4,7] 存放 EOCD64 记录的盘号
-    public final int eocd64DiskNumber;
+    public static boolean validate(byte[] tail, int i) {
+        return tail != null && i >= 0 && i + 20 <= tail.length
+                && bytesStartsWith(tail, i, SIGNATURE);
+    }
 
-    // [8,15] EOCD64 记录相对该盘开头的偏移
-    public final long eocd64DiskOffset;
+    public final long offset;
+    public final byte[] data;
 
-    // [16,19] 总盘数
-    public final int totalDisks;
+    public EndOfCentralDirectory64Locator(long offset, byte[] data) {
+        this.offset = offset;
+        this.data = data;
+    }
 
-    public EndOfCentralDirectory64Locator(int eocd64DiskNumber, long eocd64DiskOffset, int totalDisks) {
-        this.eocd64DiskNumber = eocd64DiskNumber;
-        this.eocd64DiskOffset = eocd64DiskOffset;
-        this.totalDisks = totalDisks;
+    /**
+     * byte 4,+4
+     * EOCD64 所在的卷的卷号
+     */
+    public long eocd64DiskNumber() {
+        return readUnsignedInt32LittleEndian(data, 4);
+    }
+
+    /**
+     * byte 8,+8
+     * EOCD64 相对于其所在的卷的起始偏移
+     */
+    public long eocd64DiskOffset() {
+        return readUnsignedInt63LittleEndian(data, 8);
+    }
+
+    /**
+     * byte 16,+4
+     * 总盘数
+     */
+    public long numDisks() {
+        return readUnsignedInt32LittleEndian(data, 16);
     }
 }

@@ -1,53 +1,104 @@
 package pd.droidapp.zpak.zip.spec;
 
+import java.util.Arrays;
+
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.bytesStartsWith;
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt16LittleEndian;
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt32LittleEndian;
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt63LittleEndian;
+
 public final class EndOfCentralDirectory64 {
 
-    // byte [0,3]
-    public static final int[] SIGNATURE = new int[] {'P', 'K', 6, 6};
+    // required
+    public static final int[] SIGNATURE = new int[] {'P', 'K', 0x06, 0x06};
 
-    // [4,11] 本记录余下部分的长度，不含签名与本字段
-    public final long recordLength;
+    public static boolean validate(byte[] a, int i) {
+        if (a == null || i < 0 || a.length - i < 56
+                || !bytesStartsWith(a, i, EndOfCentralDirectory64.SIGNATURE)) {
+            return false;
+        }
+        long recordLength = readUnsignedInt63LittleEndian(a, i + 4);
+        return recordLength >= 44 && i + 12 + recordLength == a.length;
+    }
 
-    // [12,13] 创建该条目的版本
-    public final int versionCreated;
+    public final long offset;
+    public final byte[] data;
 
-    // [14,15] 解压所需的最低版本
-    public final int minVersionToExtract;
+    public EndOfCentralDirectory64(long offset, byte[] data) {
+        this.offset = offset;
+        this.data = data;
+    }
 
-    // [16,19] 当前盘号。不分卷时固定为 0
-    public final int diskNumber;
+    /**
+     * byte 4,+8
+     * EOCD64 余下部分的长度(不含签名与此字段)，实际为 EOCD64 长度减 12
+     */
+    public long recordLength() {
+        return readUnsignedInt63LittleEndian(data, 4);
+    }
 
-    // [20,23] 中央目录开始的盘号。不分卷时固定为 0
-    public final int centralDirectoryDiskNumber;
+    /**
+     * byte 12,+2
+     * 创建该条目的版本号
+     */
+    public int versionCreated() {
+        return readUnsignedInt16LittleEndian(data, 12);
+    }
 
-    // [24,31] 本盘上的中央目录记录总数
-    public final long numCentralDirectoryRecordsOnDisk;
+    /**
+     * byte 14,+2
+     * 解压所需的最低版本号
+     */
+    public int minVersionToExtract() {
+        return readUnsignedInt16LittleEndian(data, 14);
+    }
 
-    // [32,39] 中央目录记录总数
-    public final long numCentralDirectoryRecords;
+    /**
+     * byte 16,+4
+     */
+    public long diskNumber() {
+        return readUnsignedInt32LittleEndian(data, 16);
+    }
 
-    // [40,47] 中央目录的总大小
-    public final long centralDirectoryLength;
+    /**
+     * byte 20,+4
+     */
+    public long centralDirectoryDiskNumber() {
+        return readUnsignedInt32LittleEndian(data, 20);
+    }
 
-    // [48,55] 中央目录的起始偏移
-    public final long centralDirectoryOffset;
+    /**
+     * byte 24,+8
+     */
+    public long numCentralDirectoryRecordsOnDisk() {
+        return readUnsignedInt63LittleEndian(data, 24);
+    }
 
-    // [56,56+recordLength-44) 扩展数据；为零长度时为空数组，过大未读取时为 null
-    public final byte[] extensibleData;
+    /**
+     * byte 32,+8
+     */
+    public long numCentralDirectoryRecords() {
+        return readUnsignedInt63LittleEndian(data, 32);
+    }
 
-    public EndOfCentralDirectory64(long recordLength, int versionCreated, int minVersionToExtract,
-            int diskNumber, int centralDirectoryDiskNumber, long numCentralDirectoryRecordsOnDisk,
-            long numCentralDirectoryRecords, long centralDirectoryLength, long centralDirectoryOffset,
-            byte[] extensibleData) {
-        this.recordLength = recordLength;
-        this.versionCreated = versionCreated;
-        this.minVersionToExtract = minVersionToExtract;
-        this.diskNumber = diskNumber;
-        this.centralDirectoryDiskNumber = centralDirectoryDiskNumber;
-        this.numCentralDirectoryRecordsOnDisk = numCentralDirectoryRecordsOnDisk;
-        this.numCentralDirectoryRecords = numCentralDirectoryRecords;
-        this.centralDirectoryLength = centralDirectoryLength;
-        this.centralDirectoryOffset = centralDirectoryOffset;
-        this.extensibleData = extensibleData;
+    /**
+     * byte 40,+8
+     */
+    public long centralDirectoryLength() {
+        return readUnsignedInt63LittleEndian(data, 40);
+    }
+
+    /**
+     * byte 48,+8
+     */
+    public long centralDirectoryDiskOffset() {
+        return readUnsignedInt63LittleEndian(data, 48);
+    }
+
+    /**
+     * byte 56,+n
+     */
+    public byte[] extensibleData() {
+        return Arrays.copyOfRange(data, 56, data.length);
     }
 }
