@@ -18,7 +18,7 @@ public final class EndOfCentralDirectory64 {
             return false;
         }
         long recordLength = readUnsignedInt63LittleEndian(a, i + 4);
-        return recordLength >= 44 && i + 12 + recordLength == a.length;
+        return i + 12 + recordLength == a.length;
     }
 
     public final long offset;

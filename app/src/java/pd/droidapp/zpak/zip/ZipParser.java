@@ -39,14 +39,11 @@ final class ZipParser {
     ZipHeader parse() {
         try (RandomAccessFile file = new RandomAccessFile(path, "r")) {
             long fileLength = file.length();
-            byte[] fileHead = new byte[(int) Math.min(fileLength, 4)];
-            file.readFully(fileHead);
-            boolean temporarySpanning = bytesStartsWith(fileHead, SpanningMarker.TEMPORARY_SIGNATURE);
-            boolean spanning = bytesStartsWith(fileHead, SpanningMarker.SIGNATURE) || temporarySpanning;
-            SpanningMarker spanningMarker = spanning ? new SpanningMarker(Arrays.copyOf(fileHead, 4)) : null;
+
             if (fileLength < 22) {
                 return null;
             }
+
             byte[] tail = readTail(file, fileLength, MAX_TAIL_LENGTH);
             if (tail == null) {
                 return null;
@@ -65,34 +62,39 @@ final class ZipParser {
             EndOfCentralDirectory64 eocd64 = eocd64Locator != null
                     ? findEocd64(file, fileLength, eocd64Locator)
                     : null;
-            if (eocd.isZip64() && (eocd64Locator == null || eocd64Locator.numDisks() == 0 || eocd64 == null || eocd64Locator.eocd64DiskNumber() != eocd64.diskNumber())) {
-                return null;
+            if (eocd.isZip64()) {
+                if (eocd64Locator == null || eocd64Locator.numDisks() == 0
+                        || eocd64 == null || eocd64Locator.eocd64DiskNumber() != eocd64.diskNumber()) {
+                    return null;
+                }
             }
 
-            long diskNumber = eocd64 != null
+            byte[] head = new byte[4];
+            file.seek(0);
+            file.readFully(head);
+            SpanningMarker spanningMarker = SpanningMarker.validate(head, 0)
+                    ? new SpanningMarker(head)
+                    : null;
+
+            long eocdDiskNumber = eocd64 != null
                     ? eocd64.diskNumber()
                     : eocd.diskNumber();
-            long centralDirectoryDisk = eocd64 != null
+            long cdDiskNumber = eocd64 != null
                     ? eocd64.centralDirectoryDiskNumber()
                     : eocd.centralDirectoryDiskNumber();
-            long centralDirectoryOffset = eocd64 != null
+            long cdDiskOffset = eocd64 != null
                     ? eocd64.centralDirectoryDiskOffset()
                     : eocd.centralDirectoryDiskOffset();
-            long centralDirectoryLength = eocd64 != null
-                    ? eocd64.centralDirectoryLength()
-                    : eocd.centralDirectoryLength();
             long numCentralDirectoryRecords = eocd64 != null
                     ? eocd64.numCentralDirectoryRecords()
                     : eocd.numCentralDirectoryRecords();
-            if (centralDirectoryDisk != diskNumber
-                    || (eocd64 == null && centralDirectoryOffset == 0xFFFFFFFFL)
-                    || centralDirectoryOffset >= fileLength
-                    || centralDirectoryLength < 0
-                    || numCentralDirectoryRecords < 0
+            if (eocdDiskNumber != cdDiskNumber
+                    || cdDiskOffset >= fileLength
                     || numCentralDirectoryRecords > Integer.MAX_VALUE) {
                 return incomplete(eocd, eocd64, eocd64Locator, spanningMarker, null, null);
             }
-            long centralDirectoryStart = centralDirectoryOffset;
+
+            long centralDirectoryStart = cdDiskOffset;
             ArchiveExtraDataRecord archiveExtraDataRecord = null;
             ArchiveDecryptionHeader archiveDecryptionHeader = null;
             if (startsWith(file, centralDirectoryStart, ArchiveExtraDataRecord.SIGNATURE)) {
@@ -110,7 +112,7 @@ final class ZipParser {
                 }
             }
             return readCentralDirectory(file, centralDirectoryStart, (int) numCentralDirectoryRecords,
-                    eocd, eocd64, eocd64Locator, diskNumber, spanningMarker,
+                    eocd, eocd64, eocd64Locator, eocdDiskNumber, spanningMarker,
                     archiveExtraDataRecord, archiveDecryptionHeader);
         } catch (IOException ignored) {
             return null;
