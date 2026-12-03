@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import pd.droidapp.fmgr.util.FileReadUtil;
 import pd.droidapp.zpak.zip.spec.ArchiveDecryptionHeader;
 import pd.droidapp.zpak.zip.spec.ArchiveExtraDataRecord;
 import pd.droidapp.zpak.zip.spec.CentralDirectoryRecord;
@@ -23,6 +24,10 @@ import static pd.droidapp.fmgr.fileheader.BytesReadUtil.bytesStartsWith;
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt16LittleEndian;
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt32LittleEndian;
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt63LittleEndian;
+import static pd.droidapp.fmgr.util.FileReadUtil.readHead;
+import static pd.droidapp.fmgr.util.FileReadUtil.readTailAtMost;
+import static pd.droidapp.fmgr.util.FileReadUtil.safeRead;
+import static pd.droidapp.fmgr.util.FileReadUtil.startsWith;
 
 final class ZipParser {
 
@@ -44,10 +49,7 @@ final class ZipParser {
                 return null;
             }
 
-            byte[] tail = readTail(file, fileLength, MAX_TAIL_LENGTH);
-            if (tail == null) {
-                return null;
-            }
+            byte[] tail = readTailAtMost(file, MAX_TAIL_LENGTH);
 
             long tailExternalOffset = fileLength - tail.length;
             EndOfCentralDirectory eocd = findEocd(tailExternalOffset, tail);
@@ -69,9 +71,7 @@ final class ZipParser {
                 }
             }
 
-            byte[] head = new byte[4];
-            file.seek(0);
-            file.readFully(head);
+            byte[] head = readHead(file, 4);
             SpanningMarker spanningMarker = SpanningMarker.validate(head, 0)
                     ? new SpanningMarker(head)
                     : null;
@@ -150,13 +150,7 @@ final class ZipParser {
         if (eocd64Length < 56 || eocd64Length > 56 + MAX_EXTENSIBLE_DATA_LENGTH || eocd64Offset + eocd64Length > fileLength) {
             return null;
         }
-        byte[] buffer = new byte[(int) eocd64Length];
-        try {
-            file.seek(eocd64Offset);
-            file.readFully(buffer);
-        } catch (IOException e) {
-            return null;
-        }
+        byte[] buffer = safeRead(file, eocd64Offset, (int) eocd64Length);
         if (EndOfCentralDirectory64.validate(buffer, 0)) {
             return new EndOfCentralDirectory64(eocd64Offset, buffer);
         }
@@ -482,7 +476,7 @@ final class ZipParser {
                 || !startsWith(file, offset, ArchiveExtraDataRecord.SIGNATURE)) {
             return null;
         }
-        long length = readUnsignedInt32(file, offset + 4, fileLength);
+        long length = FileReadUtil.readUnsignedInt32LittleEndian(file, offset + 4);
         if (length < 0 || length > MAX_EXTRA_DATA_SIZE || length > fileLength - offset - 8) {
             return null;
         }
@@ -510,7 +504,7 @@ final class ZipParser {
             if (ivSize < 0 || offset + 6 + ivSize > fileLength) {
                 return null;
             }
-            long size = readUnsignedInt32(file, offset + 2 + ivSize, fileLength);
+            long size = FileReadUtil.readUnsignedInt32LittleEndian(file, offset + 2 + ivSize);
             if (size < 2 || size > fileLength - offset - 6 - ivSize) {
                 return null;
             }
@@ -534,40 +528,6 @@ final class ZipParser {
             return new ArchiveDecryptionHeader(ivSize, iv, size, data);
         } catch (IOException ignored) {
             return null;
-        }
-    }
-
-    private static byte[] readTail(RandomAccessFile file, long fileLength, int maxLength)
-            throws IOException {
-        int tailLength = (int) Math.min(fileLength, maxLength);
-        byte[] tail = new byte[tailLength];
-        file.seek(fileLength - tailLength);
-        return file.read(tail) == tailLength ? tail : null;
-    }
-
-    private static long readUnsignedInt32(RandomAccessFile file, long offset, long fileLength) {
-        if (offset < 0 || offset + 4 > fileLength) {
-            return -1;
-        }
-        try {
-            file.seek(offset);
-            byte[] bytes = new byte[4];
-            return file.read(bytes) == 4 ? readUnsignedInt32LittleEndian(bytes, 0) : -1;
-        } catch (IOException ignored) {
-            return -1;
-        }
-    }
-
-    private static boolean startsWith(RandomAccessFile file, long offset, int[] magic) {
-        if (offset < 0) {
-            return false;
-        }
-        try {
-            byte[] bytes = new byte[magic.length];
-            file.seek(offset);
-            return file.read(bytes) == bytes.length && bytesStartsWith(bytes, 0, magic);
-        } catch (IOException ignored) {
-            return false;
         }
     }
 
