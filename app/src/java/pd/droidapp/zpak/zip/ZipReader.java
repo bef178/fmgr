@@ -28,7 +28,7 @@ public final class ZipReader {
         }
         for (int i = 0; i < header.centralDirectoryRecords.size(); i++) {
             CentralDirectoryRecord record = header.centralDirectoryRecords.get(i);
-            if (entryName.equals(new String(record.fileName, StandardCharsets.UTF_8))) {
+            if (entryName.equals(new String(record.fileName(), StandardCharsets.UTF_8))) {
                 return i;
             }
         }
@@ -44,7 +44,7 @@ public final class ZipReader {
             return false;
         }
         for (CentralDirectoryRecord record : header.centralDirectoryRecords) {
-            if (new String(record.fileName, StandardCharsets.UTF_8).startsWith(prefix)) {
+            if (new String(record.fileName(), StandardCharsets.UTF_8).startsWith(prefix)) {
                 return true;
             }
         }
@@ -69,8 +69,8 @@ public final class ZipReader {
             return null;
         }
         CentralDirectoryRecord record = header.centralDirectoryRecords.get(index);
-        if ((record.generalPurposeBitFlag & 0x0001) != 0
-                || (record.generalPurposeBitFlag & 0x0040) != 0) {
+        if ((record.generalPurposeBitFlag() & 0x0001) != 0
+                || (record.generalPurposeBitFlag() & 0x0040) != 0) {
             return null;    // 已加密
         }
         LocalFileRecord localFileRecord = header.localFileRecords.get(index);
@@ -81,16 +81,16 @@ public final class ZipReader {
         if (localFileHeader == null) {
             return null;
         }
-        int method = record.compressionMethod;
-        long compressedSize = record.compressedSize;
-        long uncompressedSize = record.uncompressedSize;
+        int method = record.compressionMethod();
+        long compressedSize = record.actualCompressedSize();
+        long uncompressedSize = record.actualUncompressedSize();
         if ((method != 0 && method != 8)
                 || compressedSize < 0 || uncompressedSize < 0
                 || compressedSize > Integer.MAX_VALUE || uncompressedSize > Integer.MAX_VALUE) {
             return null;
         }
         try (RandomAccessFile file = new RandomAccessFile(path, "r")) {
-            long dataOffset = record.localFileHeaderOffset + localFileHeader.recordLength();
+            long dataOffset = record.actualLocalFileHeaderDiskOffset() + localFileHeader.recordLength();
             byte[] compressed = new byte[(int) compressedSize];
             file.seek(dataOffset);
             file.readFully(compressed);
@@ -129,8 +129,8 @@ public final class ZipReader {
             return null;
         }
         CentralDirectoryRecord record = header.centralDirectoryRecords.get(index);
-        if (record.compressedSize < 0 || record.compressedSize > maxSize
-                || record.uncompressedSize < 0 || record.uncompressedSize > maxSize) {
+        if (record.actualCompressedSize() < 0 || record.actualCompressedSize() > maxSize
+                || record.actualUncompressedSize() < 0 || record.actualUncompressedSize() > maxSize) {
             return null;
         }
         byte[] data = readEntry(index);

@@ -1,87 +1,264 @@
 package pd.droidapp.zpak.zip.spec;
 
+import java.util.Arrays;
+
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.bytesStartsWith;
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt16LittleEndian;
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt32LittleEndian;
+import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt63LittleEndian;
+
 public final class CentralDirectoryRecord {
 
-    // byte [0,3]
+    // required
     public static final int[] SIGNATURE = new int[] {'P', 'K', 0x01, 0x02};
 
-    // [4,5] 创建该条目的版本
-    public final int versionCreated;
+    public static boolean validate(byte[] a, int i) {
+        if (a == null || i < 0 || i + 46 > a.length
+                || !bytesStartsWith(a, i, SIGNATURE)) {
+            return false;
+        }
+        return i + totalLength(a, i) <= a.length;
+    }
 
-    // [6,7] 解压所需的最低版本
-    public final int minVersionToExtract;
+    public static long totalLength(byte[] a, int i) {
+        return 46 + readUnsignedInt16LittleEndian(a, i + 28)
+                + readUnsignedInt16LittleEndian(a, i + 30)
+                + readUnsignedInt16LittleEndian(a, i + 32);
+    }
 
-    // [8,9] 通用位标记
-    public final int generalPurposeBitFlag;
+    public final long offset;
 
-    // [10,11] 压缩方法
-    public final int compressionMethod;
+    public final byte[] data;
 
-    // [12,13] 最后修改时间
-    public final int lastModFileTime;
+    public CentralDirectoryRecord(long offset, byte[] data) {
+        this.offset = offset;
+        this.data = data;
+    }
 
-    // [14,15] 最后修改日期
-    public final int lastModFileDate;
+    public long totalLength() {
+        return totalLength(data, 0);
+    }
 
-    // [16,19] CRC-32
-    public final long crc32;
+    /**
+     * byte 4,+2
+     */
+    public int versionCreated() {
+        return readUnsignedInt16LittleEndian(data, 4);
+    }
 
-    // [20,23] 压缩后大小
-    public final long compressedSize;
+    /**
+     * byte 6,+2
+     */
+    public int minVersionToExtract() {
+        return readUnsignedInt16LittleEndian(data, 6);
+    }
 
-    // [24,27] 解压后大小
-    public final long uncompressedSize;
+    /**
+     * byte 8,+2
+     */
+    public int generalPurposeBitFlag() {
+        return readUnsignedInt16LittleEndian(data, 8);
+    }
 
-    // [28,29] 文件名长度
-    public final int fileNameLength;
+    /**
+     * byte 10,+2
+     */
+    public int compressionMethod() {
+        return readUnsignedInt16LittleEndian(data, 10);
+    }
 
-    // [30,31] 扩展字段长度
-    public final int extraFieldLength;
+    /**
+     * byte 12,+2
+     */
+    public int lastModFileTime() {
+        return readUnsignedInt16LittleEndian(data, 12);
+    }
 
-    // [32,33] 文件注释长度
-    public final int fileCommentLength;
+    /**
+     * byte 14,+2
+     */
+    public int lastModFileDate() {
+        return readUnsignedInt16LittleEndian(data, 14);
+    }
 
-    // [34,35] 文件的起始盘号
-    public final int startDiskNumber;
+    /**
+     * byte 16,+4
+     */
+    public long crc32() {
+        return readUnsignedInt32LittleEndian(data, 16);
+    }
 
-    // [36,37] 内部文件属性
-    public final int internalFileAttributes;
+    /**
+     * byte 20,+4，zip64 时为 0xFFFFFFFF
+     */
+    public long compressedSize() {
+        return readUnsignedInt32LittleEndian(data, 20);
+    }
 
-    // [38,41] 外部文件属性
-    public final long externalFileAttributes;
+    /**
+     * byte 24,+4，zip64 时为 0xFFFFFFFF
+     */
+    public long uncompressedSize() {
+        return readUnsignedInt32LittleEndian(data, 24);
+    }
 
-    // [42,45] 本地文件头偏移（相对于 `startDiskNumber` 那张盘的开头）
-    public final long localFileHeaderOffset;
+    /**
+     * byte 28,+2
+     */
+    public int fileNameLength() {
+        return readUnsignedInt16LittleEndian(data, 28);
+    }
 
-    public final byte[] fileName;
+    /**
+     * byte 30,+2
+     */
+    public int extraFieldLength() {
+        return readUnsignedInt16LittleEndian(data, 30);
+    }
 
-    public final byte[] extraField;
+    /**
+     * byte 32,+2
+     */
+    public int fileCommentLength() {
+        return readUnsignedInt16LittleEndian(data, 32);
+    }
 
-    public final byte[] fileComment;
+    /**
+     * byte 34,+2，zip64 时为 0xFFFF
+     */
+    public int localFileHeaderDiskNumber() {
+        return readUnsignedInt16LittleEndian(data, 34);
+    }
 
-    public CentralDirectoryRecord(int versionCreated, int minVersionToExtract, int generalPurposeBitFlag,
-            int compressionMethod, int lastModFileTime, int lastModFileDate, long crc32,
-            long compressedSize, long uncompressedSize, int fileNameLength, int extraFieldLength,
-            int fileCommentLength, int startDiskNumber, int internalFileAttributes, long externalFileAttributes,
-            long localFileHeaderOffset, byte[] fileName, byte[] extraField, byte[] fileComment) {
-        this.versionCreated = versionCreated;
-        this.minVersionToExtract = minVersionToExtract;
-        this.generalPurposeBitFlag = generalPurposeBitFlag;
-        this.compressionMethod = compressionMethod;
-        this.lastModFileTime = lastModFileTime;
-        this.lastModFileDate = lastModFileDate;
-        this.crc32 = crc32;
-        this.compressedSize = compressedSize;
-        this.uncompressedSize = uncompressedSize;
-        this.fileNameLength = fileNameLength;
-        this.extraFieldLength = extraFieldLength;
-        this.fileCommentLength = fileCommentLength;
-        this.startDiskNumber = startDiskNumber;
-        this.internalFileAttributes = internalFileAttributes;
-        this.externalFileAttributes = externalFileAttributes;
-        this.localFileHeaderOffset = localFileHeaderOffset;
-        this.fileName = fileName;
-        this.extraField = extraField;
-        this.fileComment = fileComment;
+    /**
+     * byte 36,+2
+     */
+    public int internalFileAttributes() {
+        return readUnsignedInt16LittleEndian(data, 36);
+    }
+
+    /**
+     * byte 38,+4
+     */
+    public long externalFileAttributes() {
+        return readUnsignedInt32LittleEndian(data, 38);
+    }
+
+    /**
+     * byte 42,+4，zip64 时为 0xFFFFFFFF
+     */
+    public long localFileHeaderDiskOffset() {
+        return readUnsignedInt32LittleEndian(data, 42);
+    }
+
+    /**
+     * byte 46,+n
+     */
+    public byte[] fileName() {
+        int start = 46;
+        return Arrays.copyOfRange(data, start, start + fileNameLength());
+    }
+
+    /**
+     * file name 之后
+     */
+    public byte[] extraField() {
+        int start = 46 + fileNameLength();
+        return Arrays.copyOfRange(data, start, start + extraFieldLength());
+    }
+
+    /**
+     * extra field 之后
+     */
+    public byte[] fileComment() {
+        int start = 46 + fileNameLength() + extraFieldLength();
+        return Arrays.copyOfRange(data, start, start + fileCommentLength());
+    }
+
+    public long uncompressedSize64() {
+        return zip64ExtendedInformation()[0];
+    }
+
+    public long compressedSize64() {
+        return zip64ExtendedInformation()[1];
+    }
+
+    public long localFileHeaderDiskOffset64() {
+        return zip64ExtendedInformation()[2];
+    }
+
+    public int localFileHeaderDiskNumber64() {
+        return (int) zip64ExtendedInformation()[3];
+    }
+
+    public long actualUncompressedSize() {
+        long n = uncompressedSize();
+        if (n == 0xFFFFFFFFL) {
+            return uncompressedSize64();
+        }
+        return n;
+    }
+
+    public long actualCompressedSize() {
+        long n = compressedSize();
+        if (n == 0xFFFFFFFFL) {
+            return compressedSize64();
+        }
+        return n;
+    }
+
+    public long actualLocalFileHeaderDiskOffset() {
+        long n = localFileHeaderDiskOffset();
+        if (n == 0xFFFFFFFFL) {
+            return localFileHeaderDiskOffset64();
+        }
+        return n;
+    }
+
+    public long actualLocalFileHeaderDiskNumber() {
+        long n = localFileHeaderDiskNumber();
+        if (n == 0xFFFF) {
+            return localFileHeaderDiskNumber64();
+        }
+        return n;
+    }
+
+    /**
+     * return [uncompressed size, compressed size, local header offset, LFH disk number]
+     * -1 for non-exists
+     */
+    private long[] zip64ExtendedInformation() {
+        long[] values = {-1, -1, -1, -1};
+        int start = 46 + fileNameLength();
+        int end = start + extraFieldLength();
+        while (start + 4 <= end) {
+            int headerId = readUnsignedInt16LittleEndian(data, start);
+            int length = readUnsignedInt16LittleEndian(data, start + 2);
+            if (start + 4 + length > end) {
+                break;
+            }
+            if (headerId == 0x0001) {
+                int headerEnd = start + 4 + length;
+                int fieldStart = start + 4;
+                if (uncompressedSize() == 0xFFFFFFFFL && fieldStart + 8 <= headerEnd) {
+                    values[0] = readUnsignedInt63LittleEndian(data, fieldStart);
+                    fieldStart += 8;
+                }
+                if (compressedSize() == 0xFFFFFFFFL && fieldStart + 8 <= headerEnd) {
+                    values[1] = readUnsignedInt63LittleEndian(data, fieldStart);
+                    fieldStart += 8;
+                }
+                if (localFileHeaderDiskOffset() == 0xFFFFFFFFL && fieldStart + 8 <= headerEnd) {
+                    values[2] = readUnsignedInt63LittleEndian(data, fieldStart);
+                    fieldStart += 8;
+                }
+                if (localFileHeaderDiskNumber() == 0xFFFF && fieldStart + 4 <= headerEnd) {
+                    values[3] = readUnsignedInt32LittleEndian(data, fieldStart);
+                }
+                break;
+            }
+            start += 4 + length;
+        }
+        return values;
     }
 }

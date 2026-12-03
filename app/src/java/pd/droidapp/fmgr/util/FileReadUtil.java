@@ -24,14 +24,6 @@ public final class FileReadUtil {
         return buffer;
     }
 
-    public static byte[] safeRead(RandomAccessFile file, long offset, int requiredLength) {
-        try {
-            return read(file, offset, requiredLength);
-        } catch (IOException ignored) {
-            return null;
-        }
-    }
-
     public static byte[] readHead(RandomAccessFile file, int requiredLength) throws IOException {
         return read(file, 0, requiredLength);
     }

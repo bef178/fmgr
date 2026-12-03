@@ -15,15 +15,15 @@ public final class BytesReadUtil {
         return false;
     }
 
-    public static boolean bytesStartsWith(byte[] bytes, int[] magic) {
-        return bytesStartsWith(bytes, 0, magic);
+    public static boolean bytesStartsWith(byte[] bytes, int[] needle) {
+        return bytesStartsWith(bytes, 0, needle);
     }
 
-    public static boolean bytesStartsWith(byte[] bytes, int offset, int[] magic) {
-        if (magic == null || offset < 0 || offset + magic.length > bytes.length) {
+    public static boolean bytesStartsWith(byte[] bytes, int offset, int[] needle) {
+        if (needle == null || offset < 0 || offset + needle.length > bytes.length) {
             return false;
         }
-        return Int8ArrayExtension.startsWith(bytes, offset, bytes.length, magic, 0, magic.length);
+        return Int8ArrayExtension.startsWith(bytes, offset, bytes.length, needle, 0, needle.length);
     }
 
     public static int readUnsignedInt16BigEndian(byte[] bytes, int offset) {
