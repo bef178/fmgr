@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import pd.droidapp.fmgr.util.FileReadUtil;
@@ -42,56 +43,36 @@ final class ZipParser {
     }
 
     ZipHeader parse() {
+        ZipHeader outHeader = new ZipHeader();
         try (RandomAccessFile file = new RandomAccessFile(path, "r")) {
             long fileLength = file.length();
 
-            if (fileLength < 22) {
+            if (!parseEocd(file, outHeader)) {
                 return null;
-            }
-
-            byte[] tail = readTailAtMost(file, MAX_TAIL_LENGTH);
-
-            long tailExternalOffset = fileLength - tail.length;
-            EndOfCentralDirectory eocd = findEocd(tailExternalOffset, tail);
-            if (eocd == null) {
-                return null;
-            }
-
-            EndOfCentralDirectory64Locator eocd64Locator = eocd.isZip64()
-                    ? findEocd64Locator(tailExternalOffset, tail, eocd.offset)
-                    : null;
-
-            EndOfCentralDirectory64 eocd64 = eocd64Locator != null
-                    ? findEocd64(file, fileLength, eocd64Locator)
-                    : null;
-            if (eocd.isZip64()) {
-                if (eocd64Locator == null || eocd64Locator.numDisks() == 0
-                        || eocd64 == null || eocd64Locator.eocd64DiskNumber() != eocd64.diskNumber()) {
-                    return null;
-                }
             }
 
             byte[] head = readHead(file, 4);
-            SpanningMarker spanningMarker = SpanningMarker.validate(head, 0)
-                    ? new SpanningMarker(head)
-                    : null;
+            if (SpanningMarker.validate(head, 0)) {
+                outHeader.spanningMarker = new SpanningMarker(head);
+            }
 
-            long eocdDiskNumber = eocd64 != null
-                    ? eocd64.diskNumber()
-                    : eocd.diskNumber();
-            long cdDiskNumber = eocd64 != null
-                    ? eocd64.centralDirectoryDiskNumber()
-                    : eocd.centralDirectoryDiskNumber();
-            long cdDiskOffset = eocd64 != null
-                    ? eocd64.centralDirectoryDiskOffset()
-                    : eocd.centralDirectoryDiskOffset();
-            long numCentralDirectoryRecords = eocd64 != null
-                    ? eocd64.numCentralDirectoryRecords()
-                    : eocd.numCentralDirectoryRecords();
+            long eocdDiskNumber = outHeader.eocd64 != null
+                    ? outHeader.eocd64.diskNumber()
+                    : outHeader.eocd.diskNumber();
+            long cdDiskNumber = outHeader.eocd64 != null
+                    ? outHeader.eocd64.centralDirectoryDiskNumber()
+                    : outHeader.eocd.centralDirectoryDiskNumber();
+            long cdDiskOffset = outHeader.eocd64 != null
+                    ? outHeader.eocd64.centralDirectoryDiskOffset()
+                    : outHeader.eocd.centralDirectoryDiskOffset();
+            long numCentralDirectoryRecords = outHeader.eocd64 != null
+                    ? outHeader.eocd64.numCentralDirectoryRecords()
+                    : outHeader.eocd.numCentralDirectoryRecords();
             if (eocdDiskNumber != cdDiskNumber
                     || cdDiskOffset >= fileLength
                     || numCentralDirectoryRecords > Integer.MAX_VALUE) {
-                return incomplete(eocd, eocd64, eocd64Locator, spanningMarker, null, null);
+                // incomplete
+                return outHeader;
             }
 
             long centralDirectoryStart = cdDiskOffset;
@@ -100,6 +81,7 @@ final class ZipParser {
             if (startsWith(file, centralDirectoryStart, ArchiveExtraDataRecord.SIGNATURE)) {
                 archiveExtraDataRecord = readArchiveExtraDataRecord(file, centralDirectoryStart, fileLength);
                 if (archiveExtraDataRecord != null) {
+                    outHeader.archiveExtraDataRecord = archiveExtraDataRecord;
                     centralDirectoryStart += 8 + archiveExtraDataRecord.data.length;
                 }
             } else if (!startsWith(file, centralDirectoryStart, CentralDirectoryRecord.SIGNATURE)) {
@@ -107,16 +89,55 @@ final class ZipParser {
                 if (archiveDecryptionHeader != null) {
                     archiveExtraDataRecord = readArchiveExtraDataRecord(file,
                             centralDirectoryStart + archiveDecryptionHeader.data.length, fileLength);
-                    return incomplete(eocd, eocd64, eocd64Locator, spanningMarker,
-                            archiveExtraDataRecord, archiveDecryptionHeader);
+                    outHeader.archiveExtraDataRecord = archiveExtraDataRecord;
+                    outHeader.archiveDecryptionHeader = archiveDecryptionHeader;
+                    // incomplete
+                    return outHeader;
                 }
             }
-            return readCentralDirectory(file, centralDirectoryStart, (int) numCentralDirectoryRecords,
-                    eocd, eocd64, eocd64Locator, eocdDiskNumber, spanningMarker,
-                    archiveExtraDataRecord, archiveDecryptionHeader);
+            return readCentralDirectory(file, centralDirectoryStart,
+                    (int) numCentralDirectoryRecords, eocdDiskNumber, outHeader);
         } catch (IOException ignored) {
             return null;
         }
+    }
+
+    private boolean parseEocd(RandomAccessFile file, final ZipHeader outHeader) throws IOException {
+        long fileLength = file.length();
+
+        if (fileLength < 22) {
+            return false;
+        }
+
+        // eocd + possible eocd64 locator
+        byte[] tail = readTailAtMost(file, MAX_TAIL_LENGTH);
+
+        long tailExternalOffset = fileLength - tail.length;
+        EndOfCentralDirectory eocd = findEocd(tailExternalOffset, tail);
+        if (eocd == null) {
+            return false;
+        }
+        outHeader.eocd = eocd;
+
+        if (eocd.isZip64()) {
+            EndOfCentralDirectory64Locator eocd64Locator = loadEocd64Locator(tailExternalOffset, tail, eocd.offset);
+            if (eocd64Locator == null) {
+                return false;
+            }
+            outHeader.eocd64Locator = eocd64Locator;
+
+            EndOfCentralDirectory64 eocd64 = loadEocd64(file, fileLength, eocd64Locator);
+            if (eocd64 == null) {
+                return false;
+            }
+            outHeader.eocd64 = eocd64;
+
+            if (eocd64Locator.numDisks() == 0 || eocd64Locator.eocd64DiskNumber() != eocd64.diskNumber()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private EndOfCentralDirectory findEocd(long tailExternalOffset, byte[] tail) {
@@ -133,7 +154,7 @@ final class ZipParser {
         return null;
     }
 
-    private EndOfCentralDirectory64Locator findEocd64Locator(long tailExternalOffset, byte[] tail, long eocdOffset) {
+    private EndOfCentralDirectory64Locator loadEocd64Locator(long tailExternalOffset, byte[] tail, long eocdOffset) {
         int i = (int) (eocdOffset - tailExternalOffset - 20);
         if (EndOfCentralDirectory64Locator.validate(tail, i)) {
             return new EndOfCentralDirectory64Locator(tailExternalOffset + i, Arrays.copyOfRange(tail, i, tail.length));
@@ -141,7 +162,7 @@ final class ZipParser {
         return null;
     }
 
-    private EndOfCentralDirectory64 findEocd64(RandomAccessFile file, long fileLength, EndOfCentralDirectory64Locator eocd64Locator) {
+    private EndOfCentralDirectory64 loadEocd64(RandomAccessFile file, long fileLength, EndOfCentralDirectory64Locator eocd64Locator) {
         long eocd64Offset = eocd64Locator.eocd64DiskOffset();
         if (eocd64Offset > fileLength) {
             return null;
@@ -227,10 +248,7 @@ final class ZipParser {
     }
 
     private ZipHeader readCentralDirectory(RandomAccessFile file, long centralDirectoryOffset,
-            int numCentralDirectoryRecords, EndOfCentralDirectory eocd, EndOfCentralDirectory64 eocd64,
-            EndOfCentralDirectory64Locator eocdLocator, long diskNumber, SpanningMarker spanningMarker,
-            ArchiveExtraDataRecord archiveExtraDataRecord,
-            ArchiveDecryptionHeader archiveDecryptionHeader) throws IOException {
+            int numCentralDirectoryRecords, long diskNumber, ZipHeader outHeader) throws IOException {
         List<CentralDirectoryRecord> centralDirectory = new ArrayList<>();
         List<LocalFileRecord> localFileRecords = new ArrayList<>();
         boolean complete = true;
@@ -314,11 +332,10 @@ final class ZipParser {
         DigitalSignatureRecord digitalSignatureRecord = complete
                 ? readDigitalSignature(file, file.getFilePointer(), file.length())
                 : null;
-        return new ZipHeader(spanningMarker,
-                complete ? localFileRecords : null,
-                archiveDecryptionHeader, archiveExtraDataRecord,
-                complete ? centralDirectory : null, digitalSignatureRecord,
-                eocd64, eocdLocator, eocd);
+        outHeader.localFileRecords = complete ? Collections.unmodifiableList(localFileRecords) : null;
+        outHeader.centralDirectoryRecords = complete ? Collections.unmodifiableList(centralDirectory) : null;
+        outHeader.digitalSignatureRecord = digitalSignatureRecord;
+        return outHeader;
     }
 
     private static LocalFileHeader readLocalFileHeader(RandomAccessFile file, long offset) {
@@ -531,11 +548,4 @@ final class ZipParser {
         }
     }
 
-    private ZipHeader incomplete(EndOfCentralDirectory eocd, EndOfCentralDirectory64 eocd64,
-            EndOfCentralDirectory64Locator eocdLocator, SpanningMarker spanningMarker,
-            ArchiveExtraDataRecord archiveExtraDataRecord,
-            ArchiveDecryptionHeader archiveDecryptionHeader) {
-        return new ZipHeader(spanningMarker, null, archiveDecryptionHeader,
-                archiveExtraDataRecord, null, null, eocd64, eocdLocator, eocd);
-    }
 }

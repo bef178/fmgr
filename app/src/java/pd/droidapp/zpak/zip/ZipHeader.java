@@ -1,7 +1,5 @@
 package pd.droidapp.zpak.zip;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import pd.droidapp.zpak.zip.spec.ArchiveDecryptionHeader;
@@ -16,36 +14,21 @@ import pd.droidapp.zpak.zip.spec.SpanningMarker;
 
 public final class ZipHeader {
 
-    public final SpanningMarker spanningMarker;
-    public final List<LocalFileRecord> localFileRecords;
-    public final ArchiveDecryptionHeader archiveDecryptionHeader;
-    public final ArchiveExtraDataRecord archiveExtraDataRecord;
-    public final List<CentralDirectoryRecord> centralDirectoryRecords;
-    public final DigitalSignatureRecord digitalSignatureRecord;
-    public final EndOfCentralDirectory64 eocd64;
-    public final EndOfCentralDirectory64Locator eocd64Locator;
-    public final EndOfCentralDirectory eocd;
+    public SpanningMarker spanningMarker;
+    public List<LocalFileRecord> localFileRecords;
+    public ArchiveDecryptionHeader archiveDecryptionHeader;
+    public ArchiveExtraDataRecord archiveExtraDataRecord;
+    public List<CentralDirectoryRecord> centralDirectoryRecords;
+    public DigitalSignatureRecord digitalSignatureRecord;
+    public EndOfCentralDirectory64 eocd64;
+    public EndOfCentralDirectory64Locator eocd64Locator;
+    public EndOfCentralDirectory eocd;
 
-    public ZipHeader(SpanningMarker spanningMarker,
-            List<LocalFileRecord> localFileRecords,
-            ArchiveDecryptionHeader archiveDecryptionHeader,
-            ArchiveExtraDataRecord archiveExtraDataRecord,
-            List<CentralDirectoryRecord> centralDirectoryRecords,
-            DigitalSignatureRecord digitalSignatureRecord,
-            EndOfCentralDirectory64 eocd64,
-            EndOfCentralDirectory64Locator eocd64Locator,
-            EndOfCentralDirectory eocd) {
-        this.spanningMarker = spanningMarker;
-        this.localFileRecords = localFileRecords == null ? null
-                : Collections.unmodifiableList(new ArrayList<>(localFileRecords));
-        this.archiveDecryptionHeader = archiveDecryptionHeader;
-        this.archiveExtraDataRecord = archiveExtraDataRecord;
-        this.centralDirectoryRecords = centralDirectoryRecords == null ? null
-                : Collections.unmodifiableList(new ArrayList<>(centralDirectoryRecords));
-        this.digitalSignatureRecord = digitalSignatureRecord;
-        this.eocd64 = eocd64;
-        this.eocd64Locator = eocd64Locator;
-        this.eocd = eocd;
+    public ZipHeader() {
+    }
+
+    public boolean isZip64() {
+        return eocd != null && eocd.isZip64();
     }
 
     public boolean isCentralDirectoryComplete() {
