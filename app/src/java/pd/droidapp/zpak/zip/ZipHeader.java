@@ -24,14 +24,7 @@ public final class ZipHeader {
     public EndOfCentralDirectory64Locator eocd64Locator;
     public EndOfCentralDirectory eocd;
 
-    public ZipHeader() {
-    }
-
     public boolean isZip64() {
         return eocd != null && eocd.isZip64();
-    }
-
-    public boolean isCentralDirectoryComplete() {
-        return centralDirectoryRecords != null;
     }
 }

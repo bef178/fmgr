@@ -90,7 +90,7 @@ public final class ZipReader {
             return null;
         }
         try (RandomAccessFile file = new RandomAccessFile(path, "r")) {
-            long dataOffset = record.actualLocalFileHeaderDiskOffset() + localFileHeader.recordLength();
+            long dataOffset = record.actualLocalFileHeaderDiskOffset() + localFileHeader.totalLength();
             byte[] compressed = new byte[(int) compressedSize];
             file.seek(dataOffset);
             file.readFully(compressed);

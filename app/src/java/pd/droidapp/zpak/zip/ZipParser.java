@@ -2,7 +2,6 @@ package pd.droidapp.zpak.zip;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedList;
@@ -22,9 +21,6 @@ import pd.droidapp.zpak.zip.spec.LocalFileRecord;
 import pd.droidapp.zpak.zip.spec.SpanningMarker;
 
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.bytesStartsWith;
-import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt16LittleEndian;
-import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt32LittleEndian;
-import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt63LittleEndian;
 import static pd.droidapp.fmgr.util.FileReadUtil.read;
 import static pd.droidapp.fmgr.util.FileReadUtil.readHead;
 import static pd.droidapp.fmgr.util.FileReadUtil.readTailAtMost;
@@ -32,7 +28,6 @@ import static pd.droidapp.fmgr.util.FileReadUtil.readTailAtMost;
 final class ZipParser {
 
     private static final int MAX_EXTENSIBLE_DATA_LENGTH = 1024 * 1024;
-    private static final int MAX_EXTRA_DATA_SIZE = 1024 * 1024;
     private static final int MAX_TAIL_LENGTH = 20 + 22 + 65535;
 
     private final String path;
@@ -78,10 +73,8 @@ final class ZipParser {
                 return null;
             }
 
-            if (outHeader.centralDirectoryRecords != null) {
-                outHeader.localFileRecords = Collections.unmodifiableList(
-                        loadLocalFileRecords(file, eocdDiskNumber, outHeader.centralDirectoryRecords));
-            }
+            parseLocalFile(file, outHeader);
+
             return outHeader;
         } catch (IOException ignored) {
             return null;
@@ -250,166 +243,122 @@ final class ZipParser {
         return false;
     }
 
-    private static boolean hasZip64ExtraField(byte[] extraField) {
-        for (int offset = 0; offset + 4 <= extraField.length; ) {
-            int headerId = readUnsignedInt16LittleEndian(extraField, offset);
-            int dataSize = readUnsignedInt16LittleEndian(extraField, offset + 2);
-            if (headerId == 0x0001) {
-                return true;
-            }
-            if (offset + 4 + dataSize > extraField.length) {
-                break;
-            }
-            offset += 4 + dataSize;
+    /**
+     * 以 CDR 为依托解析 LFR
+     */
+    private void parseLocalFile(RandomAccessFile file, ZipHeader outHeader) {
+        if (outHeader.centralDirectoryRecords == null) {
+            // 可能 CD 整体加密
+            return;
         }
-        return false;
-    }
 
-    private static List<LocalFileRecord> loadLocalFileRecords(RandomAccessFile file, long diskNumber,
-            List<CentralDirectoryRecord> records) {
-        List<LocalFileRecord> localFileRecords = new ArrayList<>(records.size());
-        for (CentralDirectoryRecord record : records) {
-            long compressedSize = record.actualCompressedSize();
-            long uncompressedSize = record.actualUncompressedSize();
-            long localFileHeaderOffset = record.actualLocalFileHeaderDiskOffset();
-            long startDiskNumber = record.actualLocalFileHeaderDiskNumber();
-            LocalFileHeader localFileHeader = startDiskNumber == diskNumber
-                    && localFileHeaderOffset >= 0
-                    ? readLocalFileHeader(file, localFileHeaderOffset)
+        long eocdDiskNumber = outHeader.isZip64()
+                ? outHeader.eocd64.diskNumber()
+                : outHeader.eocd.diskNumber();
+
+        List<LocalFileRecord> records = new LinkedList<>();
+        for (CentralDirectoryRecord cdr : outHeader.centralDirectoryRecords) {
+            long lfhDiskNumber = cdr.actualLocalFileHeaderDiskNumber();
+            long lfhDiskOffset = cdr.actualLocalFileHeaderDiskOffset();
+            LocalFileHeader lfh = lfhDiskNumber == eocdDiskNumber && lfhDiskOffset >= 0
+                    ? loadLocalFileHeader(file, lfhDiskOffset)
                     : null;
-            DataDescriptor dataDescriptor = localFileHeader == null ? null
-                    : readDataDescriptor(file, localFileHeaderOffset, localFileHeader,
-                    compressedSize, uncompressedSize);
-            EncryptionHeader encryptionHeader = localFileHeader == null ? null
-                    : readEntryEncryptionHeader(file, localFileHeaderOffset, localFileHeader,
-                    compressedSize, record);
-            localFileRecords.add(new LocalFileRecord(localFileHeader, encryptionHeader, null, dataDescriptor));
+            EncryptionHeader encryptionHeader = loadEncryptionHeader(file, lfh, cdr);
+            DataDescriptor dataDescriptor = loadDataDescriptor(file, lfh, cdr);
+            records.add(new LocalFileRecord(lfh, encryptionHeader, null, dataDescriptor));
         }
-        return localFileRecords;
+        outHeader.localFileRecords = Collections.unmodifiableList(records);
     }
 
-    private static LocalFileHeader readLocalFileHeader(RandomAccessFile file, long offset) {
+    private LocalFileHeader loadLocalFileHeader(RandomAccessFile file, long offset) {
         try {
-            file.seek(offset);
-            byte[] header = new byte[30];
-            if (file.read(header) != header.length) {
-                return null;
-            }
-            if (!bytesStartsWith(header, 0, LocalFileHeader.SIGNATURE)) {
-                return null;
-            }
-            int fileNameLength = readUnsignedInt16LittleEndian(header, 26);
-            int extraFieldLength = readUnsignedInt16LittleEndian(header, 28);
-            if (fileNameLength < 0 || extraFieldLength < 0) {
-                return null;
-            }
-            byte[] fileNameBytes = new byte[fileNameLength];
-            if (file.read(fileNameBytes) != fileNameLength) {
-                return null;
-            }
-            byte[] extraField = new byte[extraFieldLength];
-            if (file.read(extraField) != extraFieldLength) {
-                return null;
-            }
-            long uncompressedSize = readUnsignedInt32LittleEndian(header, 22);
-            long compressedSize = readUnsignedInt32LittleEndian(header, 18);
-            if (uncompressedSize == 0xFFFFFFFFL || compressedSize == 0xFFFFFFFFL) {
-                for (int extraOffset = 0; extraOffset + 4 <= extraField.length; ) {
-                    int headerId = readUnsignedInt16LittleEndian(extraField, extraOffset);
-                    int dataSize = readUnsignedInt16LittleEndian(extraField, extraOffset + 2);
-                    int dataOffset = extraOffset + 4;
-                    if (dataOffset + dataSize > extraField.length) {
-                        break;
-                    }
-                    if (headerId == 0x0001) {
-                        int fieldOffset = dataOffset;
-                        if (uncompressedSize == 0xFFFFFFFFL && fieldOffset + 8 <= dataOffset + dataSize) {
-                            uncompressedSize = readUnsignedInt63LittleEndian(extraField, fieldOffset);
-                            fieldOffset += 8;
-                        }
-                        if (compressedSize == 0xFFFFFFFFL && fieldOffset + 8 <= dataOffset + dataSize) {
-                            compressedSize = readUnsignedInt63LittleEndian(extraField, fieldOffset);
-                        }
-                        break;
-                    }
-                    extraOffset = dataOffset + dataSize;
+            byte[] buffer = read(file, offset, 30);
+            if (bytesStartsWith(buffer, LocalFileHeader.SIGNATURE)) {
+                int lfhLength = LocalFileHeader.totalLength(buffer, 0);
+                buffer = Arrays.copyOf(buffer, lfhLength);
+                file.seek(offset + 30);
+                file.readFully(buffer, 30, lfhLength - 30);
+                if (LocalFileHeader.validate(buffer, 0)) {
+                    return new LocalFileHeader(offset, buffer);
                 }
             }
-            return new LocalFileHeader(
-                    readUnsignedInt16LittleEndian(header, 4),
-                    readUnsignedInt16LittleEndian(header, 6),
-                    readUnsignedInt16LittleEndian(header, 8),
-                    readUnsignedInt16LittleEndian(header, 10),
-                    readUnsignedInt16LittleEndian(header, 12),
-                    readUnsignedInt32LittleEndian(header, 14),
-                    compressedSize,
-                    uncompressedSize,
-                    fileNameLength, extraFieldLength, fileNameBytes, extraField);
         } catch (IOException ignored) {
-            return null;
         }
+        return null;
     }
 
-    private static EncryptionHeader readEntryEncryptionHeader(RandomAccessFile file,
-            long localFileHeaderOffset, LocalFileHeader localFileHeader,
-            long compressedSize, CentralDirectoryRecord record) {
-        int flags = record.generalPurposeBitFlag();
-        if ((flags & 0x0001) == 0 || (flags & 0x0040) != 0) {
-            return null;    // 未加密，或 strong encryption 结构不同
+    private EncryptionHeader loadEncryptionHeader(RandomAccessFile file, LocalFileHeader lfh, CentralDirectoryRecord cdr) {
+        if (lfh == null || cdr == null) {
+            return null;
         }
-        int length;
-        if (record.compressionMethod() == 99) {
-            int strength = aesStrength(record.extraField());
-            if (strength < 1 || strength > 3) {
+
+        int flags = cdr.generalPurposeBitFlag();
+        if ((flags & 0x0001) == 0) {
+            // not encrypted
+            return null;
+        }
+
+        if ((flags & 0x0040) != 0) {
+            // strong encryption
+            return null;
+        }
+
+        // per-entry encryption header to read
+        int n;
+        if (cdr.compressionMethod() == 99) {
+            // AES / AE-x
+            int aesStrength = cdr.aesStrength();
+            if (aesStrength == 1) {
+                n = 10;
+            } else if (aesStrength == 2) {
+                n = 14;
+            } else if (aesStrength == 3) {
+                n = 18;
+            } else {
                 return null;
             }
-            length = (strength == 1 ? 8 : strength == 2 ? 12 : 16) + 2;
         } else {
-            length = 12;
+            // 视为 ZipCrypto
+            n = 12;
         }
-        if (compressedSize < length) {
+
+        if (cdr.actualCompressedSize() < n) {
             return null;
         }
-        long dataOffset = localFileHeaderOffset + localFileHeader.recordLength();
+
+        long offset = lfh.offset + lfh.totalLength();
         try {
-            file.seek(dataOffset);
-            byte[] data = new byte[length];
-            return file.read(data) == data.length ? new EncryptionHeader(data) : null;
+            byte[] buffer = read(file, offset, n);
+            return new EncryptionHeader(offset, buffer);
         } catch (IOException ignored) {
-            return null;
         }
+        return null;
     }
 
-    private static int aesStrength(byte[] extraField) {
-        for (int offset = 0; offset + 4 <= extraField.length; ) {
-            int headerId = readUnsignedInt16LittleEndian(extraField, offset);
-            int dataSize = readUnsignedInt16LittleEndian(extraField, offset + 2);
-            int dataOffset = offset + 4;
-            if (dataOffset + dataSize > extraField.length) {
-                return 0;
-            }
-            if (headerId == 0x9901) {
-                return dataSize >= 7 ? extraField[dataOffset + 4] & 0xFF : 0;
-            }
-            offset = dataOffset + dataSize;
-        }
-        return 0;
-    }
-
-    private static DataDescriptor readDataDescriptor(RandomAccessFile file,
-            long localFileHeaderOffset, LocalFileHeader localFileHeader,
-            long compressedSize, long uncompressedSize) {
-        if ((localFileHeader.generalPurposeBitFlag & 0x0008) == 0
-                || compressedSize < 0 || compressedSize == 0xFFFFFFFFL) {
+    private DataDescriptor loadDataDescriptor(RandomAccessFile file, LocalFileHeader lfh, CentralDirectoryRecord cdr) {
+        if (lfh == null || cdr == null) {
             return null;
         }
-        boolean isZip64 = compressedSize > 0xFFFFFFFFL || uncompressedSize > 0xFFFFFFFFL
-                || localFileHeader.compressedSize == 0xFFFFFFFFL
-                || localFileHeader.uncompressedSize == 0xFFFFFFFFL
-                || hasZip64ExtraField(localFileHeader.extraField);
 
-        long offset = localFileHeaderOffset + localFileHeader.recordLength() + compressedSize;
-        byte[] buffer = isZip64 ? new byte[24] : new byte[16];
+        if ((lfh.generalPurposeBitFlag() & 0x0008) == 0) {
+            // no data descriptor
+            return null;
+        }
+
+        long cdrActualCompressedSize = cdr.actualCompressedSize();
+        long cdrActualUncompressedSize = cdr.actualUncompressedSize();
+        if (cdrActualCompressedSize < 0 || cdrActualUncompressedSize < 0) {
+            // invalid zip64 extra
+            return null;
+        }
+
+        boolean isZip64 = cdr.compressedSize() == 0xFFFFFFFFL && cdr.compressedSize64() >= 0
+                || cdr.uncompressedSize() == 0xFFFFFFFFL && cdr.uncompressedSize64() >= 0
+                || lfh.compressedSize() == 0xFFFFFFFFL && lfh.compressedSize64() >= 0
+                || lfh.uncompressedSize() == 0xFFFFFFFFL && lfh.uncompressedSize64() >= 0;
+
+        long offset = lfh.offset + lfh.totalLength() + cdrActualCompressedSize;
+        byte[] buffer = new byte[isZip64 ? 24 : 16];
         int nRead;
         try {
             file.seek(offset);
@@ -419,19 +368,12 @@ final class ZipParser {
         }
 
         boolean signatureSpecified = nRead >= 4 && bytesStartsWith(buffer, 0, DataDescriptor.SIGNATURE);
-        if (isZip64) {
-            if (signatureSpecified && nRead >= 24) {
-                return new DataDescriptor(true, Arrays.copyOfRange(buffer, 4, 24));
-            } else if (!signatureSpecified && nRead >= 20) {
-                return new DataDescriptor(false, Arrays.copyOfRange(buffer, 0, 20));
-            }
-        } else {
-            if (signatureSpecified && nRead >= 16) {
-                return new DataDescriptor(true, Arrays.copyOfRange(buffer, 4, 16));
-            } else if (!signatureSpecified && nRead >= 12) {
-                return new DataDescriptor(false, Arrays.copyOfRange(buffer, 0, 12));
-            }
+        int length = isZip64
+                ? signatureSpecified ? 24 : 20
+                : signatureSpecified ? 16 : 12;
+        if (nRead < length) {
+            return null;
         }
-        return null;
+        return new DataDescriptor(offset, Arrays.copyOfRange(buffer, 0, length));
     }
 }

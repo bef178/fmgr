@@ -229,6 +229,42 @@ public final class CentralDirectoryRecord {
      */
     private long[] zip64ExtendedInformation() {
         long[] values = {-1, -1, -1, -1};
+        ExtraEntry extraEntry = findExtraEntryById(0x0001);
+        if (extraEntry != null) {
+            int fieldStart = extraEntry.start;
+            if (uncompressedSize() == 0xFFFFFFFFL && fieldStart + 8 <= extraEntry.end) {
+                values[0] = readUnsignedInt63LittleEndian(data, fieldStart);
+                fieldStart += 8;
+            }
+            if (compressedSize() == 0xFFFFFFFFL && fieldStart + 8 <= extraEntry.end) {
+                values[1] = readUnsignedInt63LittleEndian(data, fieldStart);
+                fieldStart += 8;
+            }
+            if (localFileHeaderDiskOffset() == 0xFFFFFFFFL && fieldStart + 8 <= extraEntry.end) {
+                values[2] = readUnsignedInt63LittleEndian(data, fieldStart);
+                fieldStart += 8;
+            }
+            if (localFileHeaderDiskNumber() == 0xFFFF && fieldStart + 4 <= extraEntry.end) {
+                values[3] = readUnsignedInt32LittleEndian(data, fieldStart);
+            }
+        }
+        return values;
+    }
+
+    /**
+     * AES extra field 0x9901 的 strength；1/2/3 对应 128/192/256，0 表示不存在或非法
+     */
+    public int aesStrength() {
+        ExtraEntry extraEntry = findExtraEntryById(0x9901);
+        if (extraEntry != null) {
+            if (extraEntry.end - extraEntry.start >= 7) {
+                return data[extraEntry.start + 4] & 0xFF;
+            }
+        }
+        return 0;
+    }
+
+    private ExtraEntry findExtraEntryById(int id) {
         int start = 46 + fileNameLength();
         int end = start + extraFieldLength();
         while (start + 4 <= end) {
@@ -237,28 +273,23 @@ public final class CentralDirectoryRecord {
             if (start + 4 + length > end) {
                 break;
             }
-            if (headerId == 0x0001) {
-                int headerEnd = start + 4 + length;
-                int fieldStart = start + 4;
-                if (uncompressedSize() == 0xFFFFFFFFL && fieldStart + 8 <= headerEnd) {
-                    values[0] = readUnsignedInt63LittleEndian(data, fieldStart);
-                    fieldStart += 8;
-                }
-                if (compressedSize() == 0xFFFFFFFFL && fieldStart + 8 <= headerEnd) {
-                    values[1] = readUnsignedInt63LittleEndian(data, fieldStart);
-                    fieldStart += 8;
-                }
-                if (localFileHeaderDiskOffset() == 0xFFFFFFFFL && fieldStart + 8 <= headerEnd) {
-                    values[2] = readUnsignedInt63LittleEndian(data, fieldStart);
-                    fieldStart += 8;
-                }
-                if (localFileHeaderDiskNumber() == 0xFFFF && fieldStart + 4 <= headerEnd) {
-                    values[3] = readUnsignedInt32LittleEndian(data, fieldStart);
-                }
-                break;
+            if (headerId == id) {
+                return new ExtraEntry(id, start + 4, start + 4 + length);
             }
             start += 4 + length;
         }
-        return values;
+        return null;
+    }
+
+    private static class ExtraEntry {
+        int id;
+        int start;
+        int end;
+
+        public ExtraEntry(int id, int start, int end) {
+            this.id = id;
+            this.start = start;
+            this.end = end;
+        }
     }
 }
