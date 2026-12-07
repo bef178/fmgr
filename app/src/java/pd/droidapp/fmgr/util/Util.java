@@ -4,6 +4,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -27,6 +28,7 @@ import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -34,11 +36,13 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.IntConsumer;
 import java.util.stream.Collectors;
 
 import pd.droidapp.fmgr.R;
 import pd.droidapp.fmgr.view.ButtonState;
+import pd.droidapp.zpak.zip.ZipEntry.EncryptionType;
 import pd.util.PathOps;
 
 import static pd.util.AsciiExtension.isDigit;
@@ -58,6 +62,35 @@ public class Util {
         }
         char unit = "KMGTPE".charAt(exp - 1);
         return String.format(Locale.getDefault(), "%.1f %sB", size / Math.pow(1024, exp), unit);
+    }
+
+    public static String getZipEncryptionString(Context context, Set<EncryptionType> types) {
+        if (types == null || types.isEmpty()) {
+            return null;
+        }
+        List<String> names = new ArrayList<>(types.size());
+        for (EncryptionType type : types) {
+            switch (type) {
+                case ZIP_CRYPTO:
+                    names.add(context.getString(R.string.encryption_zip_crypto));
+                    break;
+                case AES_128:
+                    names.add(context.getString(R.string.encryption_aes_128));
+                    break;
+                case AES_192:
+                    names.add(context.getString(R.string.encryption_aes_192));
+                    break;
+                case AES_256:
+                    names.add(context.getString(R.string.encryption_aes_256));
+                    break;
+                case STRONG_ENCRYPTION:
+                    names.add(context.getString(R.string.encryption_ses));
+                    break;
+                default:
+                    return context.getString(R.string.encrypted);
+            }
+        }
+        return TextUtils.join(", ", names);
     }
 
     public static int getThemedColor(Context context, @AttrRes int attrRes) {

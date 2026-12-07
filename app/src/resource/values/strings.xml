@@ -22,6 +22,7 @@
 
     <string name="new_directory">New Directory</string>
     <string name="mime_directory">directory</string>
+
     <string name="directory_name">Directory name</string>
     <string name="directory_created">Directory created</string>
 
@@ -94,5 +95,14 @@
     <string name="info_modified">Modified</string>
     <string name="info_type">Type</string>
     <string name="error_failed_to_load_image">Failed to load image</string>
+
+    <!-- zpak -->
+    <string name="zip_file_summary">%1$s · %2$s</string>
+    <string name="encrypted">Encrypted</string>
+    <string name="encryption_zip_crypto">ZipCrypto</string>
+    <string name="encryption_aes_128">AES-128</string>
+    <string name="encryption_aes_192">AES-192</string>
+    <string name="encryption_aes_256">AES-256</string>
+    <string name="encryption_ses">SES</string>
 
 </resources>

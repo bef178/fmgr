@@ -71,6 +71,7 @@ import static pd.droidapp.fmgr.util.PathNavigator.fromSdcardPath;
 import static pd.droidapp.fmgr.util.PathNavigator.toSdcardPath;
 import static pd.droidapp.fmgr.util.Util.getSizeString;
 import static pd.droidapp.fmgr.util.Util.getThemedColor;
+import static pd.droidapp.fmgr.util.Util.getZipEncryptionString;
 
 public class BrowseFragment extends Fragment {
 
@@ -375,7 +376,12 @@ public class BrowseFragment extends Fragment {
             }
             return getString(R.string.x_items, item.numChildren);
         } else if (item.size != null) {
-            return getSizeString(item.size);
+            String encryptionString = getZipEncryptionString(requireContext(), item.encryptionTypes);
+            if (encryptionString != null) {
+                return getString(R.string.zip_file_summary, getSizeString(item.size), encryptionString);
+            } else {
+                return getSizeString(item.size);
+            }
         } else {
             return getString(R.string.error);
         }

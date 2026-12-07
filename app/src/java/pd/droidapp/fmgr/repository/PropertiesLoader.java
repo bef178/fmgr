@@ -2,10 +2,13 @@ package pd.droidapp.fmgr.repository;
 
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ScheduledFuture;
 
 import pd.droidapp.fmgr.fileheader.FileMimeUtil;
 import pd.droidapp.fmgr.util.FileProperties;
+import pd.droidapp.zpak.zip.ZipArchive;
+import pd.droidapp.zpak.zip.ZipParser;
 import pd.util.FileOps;
 
 public class PropertiesLoader {
@@ -68,6 +71,12 @@ public class PropertiesLoader {
                 } else {
                     item.size = FileOps.singleton.stat(item.path).size;
                     item.mimeType = FileMimeUtil.mimeByContent(item.path);
+                    if (Objects.equals(item.mimeType, "application/zip")) {
+                        ZipArchive archive = new ZipParser(item.path).parse();
+                        if (archive != null) {
+                            item.encryptionTypes = archive.getEncryptionTypes();
+                        }
+                    }
                 }
                 item.computed = true;
                 loaded = true;

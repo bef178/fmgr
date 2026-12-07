@@ -2,11 +2,14 @@ package pd.droidapp.zpak.zip;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
 import pd.droidapp.zpak.zip.ZipEntry.CompressionType;
+import pd.droidapp.zpak.zip.ZipEntry.EncryptionType;
 import pd.droidapp.zpak.zip.spec.CentralDirectoryRecord;
 import pd.droidapp.zpak.zip.spec.LocalFileRecord;
 
@@ -33,6 +36,17 @@ public final class ZipArchive {
             }
         }
         return false;
+    }
+
+    public Set<EncryptionType> getEncryptionTypes() {
+        Set<EncryptionType> encryptionTypes = EnumSet.noneOf(EncryptionType.class);
+        for (ZipEntry entry : cdrEntries) {
+            EncryptionType type = entry.getEncryptionType();
+            if (type != EncryptionType.NONE) {
+                encryptionTypes.add(type);
+            }
+        }
+        return encryptionTypes;
     }
 
     private int indexOf(String entryPath) {

@@ -1,5 +1,9 @@
 package pd.droidapp.fmgr.util;
 
+import java.util.Set;
+
+import pd.droidapp.zpak.zip.ZipEntry.EncryptionType;
+
 public class FileProperties {
 
     /**
@@ -13,6 +17,7 @@ public class FileProperties {
     public Long size;
     public String sha256sum;
     public String mimeType;
+    public Set<EncryptionType> encryptionTypes;
 
     public Long numChildren;
 
