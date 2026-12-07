@@ -2,11 +2,22 @@ package pd.droidapp.zpak.zip;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.time.DateTimeException;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 
+import pd.droidapp.zpak.zip.ZipEntry.CompressionType;
+import pd.droidapp.zpak.zip.ZipEntry.EncryptionType;
 import pd.droidapp.zpak.zip.spec.ArchiveDecryptionHeader;
 import pd.droidapp.zpak.zip.spec.ArchiveExtraDataRecord;
 import pd.droidapp.zpak.zip.spec.CentralDirectoryRecord;
@@ -25,18 +36,26 @@ import static pd.droidapp.fmgr.util.FileReadUtil.read;
 import static pd.droidapp.fmgr.util.FileReadUtil.readHead;
 import static pd.droidapp.fmgr.util.FileReadUtil.readTailAtMost;
 
-final class ZipParser {
+public final class ZipParser {
 
-    private static final int MAX_EXTENSIBLE_DATA_LENGTH = 1024 * 1024;
     private static final int MAX_TAIL_LENGTH = 20 + 22 + 65535;
+    private static final int MAX_EOCD64_EXTENSIBLE_DATA_LENGTH = 1024 * 1024;
 
     private final String path;
 
-    ZipParser(String path) {
+    public ZipParser(String path) {
         this.path = path;
     }
 
-    ZipHeader parse() {
+    public ZipArchive parse() {
+        ZipHeader zipHeader = parseHeader();
+        if (zipHeader == null) {
+            return null;
+        }
+        return new ZipArchive(path, zipHeader, buildEntries(zipHeader));
+    }
+
+    private ZipHeader parseHeader() {
         ZipHeader outHeader = new ZipHeader();
         try (RandomAccessFile file = new RandomAccessFile(path, "r")) {
             long fileLength = file.length();
@@ -50,9 +69,7 @@ final class ZipParser {
                 outHeader.spanningMarker = new SpanningMarker(head);
             }
 
-            long eocdDiskNumber = outHeader.eocd64 != null
-                    ? outHeader.eocd64.diskNumber()
-                    : outHeader.eocd.diskNumber();
+            long eocdDiskNumber = outHeader.actualEocdDiskNumber();
             long cdDiskNumber = outHeader.eocd64 != null
                     ? outHeader.eocd64.centralDirectoryDiskNumber()
                     : outHeader.eocd.centralDirectoryDiskNumber();
@@ -73,7 +90,10 @@ final class ZipParser {
                 return null;
             }
 
-            parseLocalFile(file, outHeader);
+            if (outHeader.centralDirectoryRecords != null) {
+                List<LocalFileRecord> records = new ArrayList<>(Collections.nCopies(outHeader.centralDirectoryRecords.size(), null));
+                outHeader.localFileRecords = Collections.synchronizedList(records);
+            }
 
             return outHeader;
         } catch (IOException ignored) {
@@ -147,7 +167,7 @@ final class ZipParser {
             return null;
         }
         long eocd64Length = eocd64Locator.offset - eocd64Offset; // FIXME 分卷
-        if (eocd64Length < 56 || eocd64Length > 56 + MAX_EXTENSIBLE_DATA_LENGTH || eocd64Offset + eocd64Length > fileLength) {
+        if (eocd64Length < 56 || eocd64Length > 56 + MAX_EOCD64_EXTENSIBLE_DATA_LENGTH || eocd64Offset + eocd64Length > fileLength) {
             return null;
         }
         byte[] buffer = read(file, eocd64Offset, (int) eocd64Length);
@@ -246,28 +266,29 @@ final class ZipParser {
     /**
      * 以 CDR 为依托解析 LFR
      */
-    private void parseLocalFile(RandomAccessFile file, ZipHeader outHeader) {
+    void parseLocalFile(RandomAccessFile file, ZipHeader outHeader) {
         if (outHeader.centralDirectoryRecords == null) {
             // 可能 CD 整体加密
             return;
         }
 
-        long eocdDiskNumber = outHeader.isZip64()
-                ? outHeader.eocd64.diskNumber()
-                : outHeader.eocd.diskNumber();
-
+        long eocdDiskNumber = outHeader.actualEocdDiskNumber();
         List<LocalFileRecord> records = new LinkedList<>();
         for (CentralDirectoryRecord cdr : outHeader.centralDirectoryRecords) {
-            long lfhDiskNumber = cdr.actualLocalFileHeaderDiskNumber();
-            long lfhDiskOffset = cdr.actualLocalFileHeaderDiskOffset();
-            LocalFileHeader lfh = lfhDiskNumber == eocdDiskNumber && lfhDiskOffset >= 0
-                    ? loadLocalFileHeader(file, lfhDiskOffset)
-                    : null;
-            EncryptionHeader encryptionHeader = loadEncryptionHeader(file, lfh, cdr);
-            DataDescriptor dataDescriptor = loadDataDescriptor(file, lfh, cdr);
-            records.add(new LocalFileRecord(lfh, encryptionHeader, null, dataDescriptor));
+            records.add(loadLocalFileRecord(file, cdr, eocdDiskNumber));
         }
         outHeader.localFileRecords = Collections.unmodifiableList(records);
+    }
+
+    LocalFileRecord loadLocalFileRecord(RandomAccessFile file, CentralDirectoryRecord cdr, long eocdDiskNumber) {
+        long lfhDiskNumber = cdr.actualLocalFileHeaderDiskNumber();
+        long lfhDiskOffset = cdr.actualLocalFileHeaderDiskOffset();
+        LocalFileHeader lfh = lfhDiskNumber == eocdDiskNumber && lfhDiskOffset >= 0
+                ? loadLocalFileHeader(file, lfhDiskOffset)
+                : null;
+        EncryptionHeader encryptionHeader = loadEncryptionHeader(file, lfh, cdr);
+        DataDescriptor dataDescriptor = loadDataDescriptor(file, lfh, cdr);
+        return new LocalFileRecord(lfh, encryptionHeader, null, dataDescriptor);
     }
 
     private LocalFileHeader loadLocalFileHeader(RandomAccessFile file, long offset) {
@@ -275,9 +296,7 @@ final class ZipParser {
             byte[] buffer = read(file, offset, 30);
             if (bytesStartsWith(buffer, LocalFileHeader.SIGNATURE)) {
                 int lfhLength = LocalFileHeader.totalLength(buffer, 0);
-                buffer = Arrays.copyOf(buffer, lfhLength);
-                file.seek(offset + 30);
-                file.readFully(buffer, 30, lfhLength - 30);
+                buffer = read(file, offset, lfhLength);
                 if (LocalFileHeader.validate(buffer, 0)) {
                     return new LocalFileHeader(offset, buffer);
                 }
@@ -375,5 +394,118 @@ final class ZipParser {
             return null;
         }
         return new DataDescriptor(offset, Arrays.copyOfRange(buffer, 0, length));
+    }
+
+    /**
+     * be honest
+     */
+    private List<ZipEntry> buildEntries(ZipHeader zipHeader) {
+        List<ZipEntry> cdrEntries = new LinkedList<>();
+        if (zipHeader.centralDirectoryRecords != null) {
+            for (CentralDirectoryRecord cdr : zipHeader.centralDirectoryRecords) {
+                cdrEntries.add(cdr2entry(cdr));
+            }
+        }
+        return cdrEntries;
+    }
+
+    private ZipEntry cdr2entry(CentralDirectoryRecord cdr) {
+        String entryPath = getFileName(cdr);
+        return new ZipEntry(entryPath,
+                entryPath.endsWith("/") || getDirectory(cdr),
+                cdr.actualUncompressedSize(),
+                cdr.actualCompressedSize(),
+                getCompressionType(cdr),
+                getModifiedAt(cdr),
+                getEncryptionType(cdr));
+    }
+
+    private String getFileName(CentralDirectoryRecord cdr) {
+        byte[] fileName = cdr.fileName();
+        try {
+            return StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(fileName))
+                    .toString();
+        } catch (CharacterCodingException e) {
+            return new String(fileName, Charset.forName("GBK"));
+        }
+    }
+
+    private boolean getDirectory(CentralDirectoryRecord cdr) {
+        int host = (cdr.versionCreated() >>> 8) & 0xFF;
+        if (host == 3 || host == 19) {
+            long mode = (cdr.externalFileAttributes() >>> 16) & 0xFFFF;
+            if ((mode & 0xF000) == 0x4000) {
+                return true;
+            }
+        }
+        return (cdr.externalFileAttributes() & 0x10) != 0;
+    }
+
+    private CompressionType getCompressionType(CentralDirectoryRecord cdr) {
+        switch (cdr.compressionMethod()) {
+            case 0:
+                return CompressionType.STORED;
+            case 8:
+                return CompressionType.DEFLATED;
+            default:
+                return CompressionType.UNKNOWN;
+        }
+    }
+
+    private long getModifiedAt(CentralDirectoryRecord cdr) {
+        // MS-DOS format
+        int lastModFileDate = cdr.lastModFileDate();
+        int year = 1980 + ((lastModFileDate >>> 9) & 0x7F); // 7 bits
+        int month = (lastModFileDate >>> 5) & 0x0F; // 4 bits 1-12
+        int day = lastModFileDate & 0x1F; // 5 bits 1-31
+        if (month < 1 || month > 12 || day < 1) {
+            return -1;
+        }
+
+        int lastModFileTime = cdr.lastModFileTime();
+        int hour = (lastModFileTime >>> 11) & 0x1F; // 5 bits 0-23
+        int minute = (lastModFileTime >>> 5) & 0x3F; // 6 bits 0-59
+        int second = (lastModFileTime & 0x1F) * 2; // 5 bits 0-29
+        if (hour > 23 || minute > 59 || second > 59) {
+            return -1;
+        }
+
+        try {
+            return LocalDateTime.of(year, month, day, hour, minute, second)
+                    .toInstant(ZoneOffset.UTC)
+                    .toEpochMilli();
+        } catch (DateTimeException e) {
+            return -1;
+        }
+    }
+
+    private EncryptionType getEncryptionType(CentralDirectoryRecord cdr) {
+        int flags = cdr.generalPurposeBitFlag();
+        if ((flags & 0x0001) == 0) {
+            // not encrypted
+            return EncryptionType.NONE;
+        }
+        if ((flags & 0x0040) != 0) {
+            // strong encryption
+            return EncryptionType.STRONG_ENCRYPTION;
+        }
+        if (cdr.compressionMethod() == 99) {
+            // AES / AE-x
+            switch (cdr.aesStrength()) {
+                case 1:
+                    return EncryptionType.AES_128;
+                case 2:
+                    return EncryptionType.AES_192;
+                case 3:
+                    return EncryptionType.AES_256;
+                default:
+                    return EncryptionType.UNKNOWN;
+            }
+        }
+        // 视为 ZipCrypto
+        return EncryptionType.ZIP_CRYPTO;
     }
 }

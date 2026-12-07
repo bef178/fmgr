@@ -4,6 +4,9 @@ import static pd.droidapp.fmgr.fileheader.BytesReadUtil.bytesStartsWith;
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt32LittleEndian;
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt63LittleEndian;
 
+/**
+ * 20 bytes
+ */
 public final class EndOfCentralDirectory64Locator {
 
     // required

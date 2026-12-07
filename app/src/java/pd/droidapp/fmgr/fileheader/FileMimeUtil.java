@@ -15,7 +15,7 @@ import pd.droidapp.fmgr.fileheader.png.PngReader;
 import pd.droidapp.fmgr.fileheader.riff.RiffReader;
 import pd.droidapp.fmgr.fileheader.tar.TarReader;
 import pd.droidapp.fmgr.fileheader.xml.XmlReader;
-import pd.droidapp.zpak.zip.ZipReader;
+import pd.droidapp.zpak.zip.ZipMimeDetector;
 
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.bytesStartsWith;
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt16LittleEndian;
@@ -147,7 +147,7 @@ public final class FileMimeUtil {
             return mime;
         }
 
-        mime = new ZipReader(path).getMimeType();
+        mime = new ZipMimeDetector(path).getMimeType();
         if (mime != null) {
             return mime;
         }
