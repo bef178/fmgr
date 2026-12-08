@@ -29,6 +29,11 @@
             android:exported="false"
             android:theme="@style/Theme.Glry" />
 
+        <activity
+            android:name="pd.droidapp.zpak.ZpakActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Zpak" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.file_provider"

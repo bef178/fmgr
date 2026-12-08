@@ -19,6 +19,7 @@
     <string name="error_failed_to_handle">Failed to handle</string>
     <string name="error_file_not_exist">File does not exist</string>
     <string name="error_no_app_to_open">No app found to open this file</string>
+    <string name="error_failed_to_load_archive">Failed to load archive</string>
 
     <string name="new_directory">New Directory</string>
     <string name="mime_directory">directory</string>

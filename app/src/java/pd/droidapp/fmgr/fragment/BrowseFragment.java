@@ -61,6 +61,7 @@ import pd.droidapp.fmgr.view.FileItemBar;
 import pd.droidapp.fmgr.view.PathBar;
 import pd.droidapp.fmgr.view.SelectionBar;
 import pd.droidapp.glry.GlryActivity;
+import pd.droidapp.zpak.ZpakActivity;
 import pd.util.FileOps;
 import pd.util.FileStat;
 import pd.util.PathOps;
@@ -658,6 +659,12 @@ public class BrowseFragment extends Fragment {
         if (GlryActivity.supports(detectedMime)) {
             Intent intent = new Intent(requireContext(), GlryActivity.class);
             intent.putExtra(GlryActivity.EXTRA_PATH, path);
+            startActivity(intent);
+            return;
+        }
+        if (ZpakActivity.supports(detectedMime)) {
+            Intent intent = new Intent(requireContext(), ZpakActivity.class);
+            intent.putExtra(ZpakActivity.EXTRA_PATH, path);
             startActivity(intent);
             return;
         }

@@ -2,6 +2,7 @@ package pd.droidapp.zpak.zip;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -47,6 +48,10 @@ public final class ZipArchive {
             }
         }
         return encryptionTypes;
+    }
+
+    public List<ZipEntry> getEntries() {
+        return Collections.unmodifiableList(cdrEntries);
     }
 
     private int indexOf(String entryPath) {

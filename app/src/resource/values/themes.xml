@@ -25,4 +25,8 @@
     <style name="Theme.Glry" parent="Theme.Fmgr">
         <item name="android:windowBackground">@color/grey_200</item>
     </style>
+
+    <style name="Theme.Zpak" parent="Theme.Fmgr">
+        <item name="android:windowBackground">@color/grey_200</item>
+    </style>
 </resources>
