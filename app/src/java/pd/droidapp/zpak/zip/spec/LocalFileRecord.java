@@ -4,15 +4,17 @@ public final class LocalFileRecord {
 
     public final LocalFileHeader lfh;
 
-    public final EncryptionHeader encryptionHeader;
-
+    /**
+     * 未加密时，此即为压缩数据
+     * ZipCrypto时，前 12 字节为 EncryptionHeader，后为密文
+     * WinAES 时，先 salt，后接 2 字节的 verifier，再密文，最后是 10 字节的 auth code
+     */
     public final byte[] compressedData;
 
     public final DataDescriptor dataDescriptor;
 
-    public LocalFileRecord(LocalFileHeader lfh, EncryptionHeader encryptionHeader, byte[] compressedData, DataDescriptor dataDescriptor) {
+    public LocalFileRecord(LocalFileHeader lfh, byte[] compressedData, DataDescriptor dataDescriptor) {
         this.lfh = lfh;
-        this.encryptionHeader = encryptionHeader;
         this.compressedData = compressedData;
         this.dataDescriptor = dataDescriptor;
     }
@@ -21,13 +23,6 @@ public final class LocalFileRecord {
         if (lfh == null) {
             return -1;
         }
-        long offset = lfh.offset + lfh.totalLength();
-        if ((lfh.generalPurposeBitFlag() & 0x0001) == 0) {
-            return offset;
-        }
-        if (encryptionHeader != null) {
-            return offset + encryptionHeader.totalLength();
-        }
-        return -1;
+        return lfh.offset + lfh.totalLength();
     }
 }

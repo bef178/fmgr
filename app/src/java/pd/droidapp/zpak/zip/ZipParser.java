@@ -23,7 +23,6 @@ import pd.droidapp.zpak.zip.spec.ArchiveExtraDataRecord;
 import pd.droidapp.zpak.zip.spec.CentralDirectoryRecord;
 import pd.droidapp.zpak.zip.spec.DataDescriptor;
 import pd.droidapp.zpak.zip.spec.DigitalSignatureRecord;
-import pd.droidapp.zpak.zip.spec.EncryptionHeader;
 import pd.droidapp.zpak.zip.spec.EndOfCentralDirectory;
 import pd.droidapp.zpak.zip.spec.EndOfCentralDirectory64;
 import pd.droidapp.zpak.zip.spec.EndOfCentralDirectory64Locator;
@@ -286,9 +285,8 @@ public final class ZipParser {
         LocalFileHeader lfh = lfhDiskNumber == eocdDiskNumber && lfhDiskOffset >= 0
                 ? loadLocalFileHeader(file, lfhDiskOffset)
                 : null;
-        EncryptionHeader encryptionHeader = loadEncryptionHeader(file, lfh, cdr);
         DataDescriptor dataDescriptor = loadDataDescriptor(file, lfh, cdr);
-        return new LocalFileRecord(lfh, encryptionHeader, null, dataDescriptor);
+        return new LocalFileRecord(lfh, null, dataDescriptor);
     }
 
     private LocalFileHeader loadLocalFileHeader(RandomAccessFile file, long offset) {
@@ -301,54 +299,6 @@ public final class ZipParser {
                     return new LocalFileHeader(offset, buffer);
                 }
             }
-        } catch (IOException ignored) {
-        }
-        return null;
-    }
-
-    private EncryptionHeader loadEncryptionHeader(RandomAccessFile file, LocalFileHeader lfh, CentralDirectoryRecord cdr) {
-        if (lfh == null || cdr == null) {
-            return null;
-        }
-
-        int flags = cdr.generalPurposeBitFlag();
-        if ((flags & 0x0001) == 0) {
-            // not encrypted
-            return null;
-        }
-
-        if ((flags & 0x0040) != 0) {
-            // strong encryption
-            return null;
-        }
-
-        // per-entry encryption header to read
-        int n;
-        if (cdr.compressionMethod() == 99) {
-            // AES / AE-x
-            int aesStrength = cdr.aesStrength();
-            if (aesStrength == 1) {
-                n = 10;
-            } else if (aesStrength == 2) {
-                n = 14;
-            } else if (aesStrength == 3) {
-                n = 18;
-            } else {
-                return null;
-            }
-        } else {
-            // 视为 ZipCrypto
-            n = 12;
-        }
-
-        if (cdr.actualCompressedSize() < n) {
-            return null;
-        }
-
-        long offset = lfh.offset + lfh.totalLength();
-        try {
-            byte[] buffer = read(file, offset, n);
-            return new EncryptionHeader(offset, buffer);
         } catch (IOException ignored) {
         }
         return null;
