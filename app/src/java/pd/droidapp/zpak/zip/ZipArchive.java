@@ -1,24 +1,21 @@
 package pd.droidapp.zpak.zip;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.RandomAccessFile;
+import java.io.InputStream;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import java.util.zip.DataFormatException;
-import java.util.zip.Inflater;
 
-import pd.droidapp.zpak.zip.ZipEntry.CompressionType;
 import pd.droidapp.zpak.zip.ZipEntry.EncryptionType;
 import pd.droidapp.zpak.zip.spec.CentralDirectoryRecord;
 import pd.droidapp.zpak.zip.spec.LocalFileRecord;
-
-import static pd.droidapp.fmgr.util.FileReadUtil.read;
+import pd.util.InputStreamExtension;
 
 public final class ZipArchive {
 
-    private static final int COMPRESSED_CHUNK_SIZE = 64 * 1024;
+    private static final long MAX_CACHED_COMPRESSED_DATA = 4 * 1024 * 1024;
 
     public final String path;
     public final ZipHeader zipHeader;
@@ -63,6 +60,48 @@ public final class ZipArchive {
         return -1;
     }
 
+    int indexOf(ZipEntry entry) {
+        for (int i = 0; i < cdrEntries.size(); i++) {
+            if (cdrEntries.get(i) == entry) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    CentralDirectoryRecord getCentralDirectoryRecord(ZipEntry zipEntry) {
+        int index = indexOf(zipEntry);
+        if (index < 0) {
+            return null;
+        }
+        return zipHeader.centralDirectoryRecords.get(index);
+    }
+
+    LocalFileRecord getLocalFileRecord(ZipEntry zipEntry) {
+        int index = indexOf(zipEntry);
+        if (index < 0) {
+            return null;
+        }
+        return getLocalFileRecord(index);
+    }
+
+    private LocalFileRecord getLocalFileRecord(int index) {
+        if (zipHeader.localFileRecords == null || index < 0 || index >= zipHeader.localFileRecords.size()) {
+            return null;
+        }
+        LocalFileRecord lfr = zipHeader.localFileRecords.get(index);
+        if (lfr == null) {
+            if (!new ZipParser(path).parseLocalFile(zipHeader)) {
+                return null;
+            }
+            if (zipHeader.localFileRecords == null || index >= zipHeader.localFileRecords.size()) {
+                return null;
+            }
+            lfr = zipHeader.localFileRecords.get(index);
+        }
+        return lfr;
+    }
+
     public ZipEntry stat(String entryPath) {
         if (entryPath != null) {
             int i = indexOf(entryPath);
@@ -87,6 +126,110 @@ public final class ZipArchive {
         return entry != null && entry.isEncrypted();
     }
 
+    InputStream openCompressedData(ZipEntry entry) throws IOException {
+        return openCompressedData(entry, 0, entry.getCompressedSize());
+    }
+
+    InputStream openCompressedData(ZipEntry entry, long start, long end) throws IOException {
+        int index = indexOf(entry);
+        if (index < 0) {
+            throw new IOException("E: entry not found in archive");
+        }
+
+        long compressedSize = entry.getCompressedSize();
+        if (start < 0 || end < start || end > compressedSize) {
+            throw new IOException("E: invalid compressed data range");
+        }
+
+        LocalFileRecord lfr = getLocalFileRecord(index);
+        if (lfr == null) {
+            throw new IOException("E: local file record not available");
+        }
+
+        long compressedDataOffset = lfr.compressedDataOffset();
+        if (compressedDataOffset < 0) {
+            throw new IOException("E: invalid compressed data");
+        }
+
+        if (compressedSize <= MAX_CACHED_COMPRESSED_DATA) {
+            synchronized (lfr) {
+                byte[] data = lfr.compressedData;
+                if (data == null) {
+                    try (InputStream input = FileRangeInputStream.open(path,
+                            compressedDataOffset, compressedDataOffset + compressedSize)) {
+                        data = InputStreamExtension.read(input, (int) compressedSize);
+                    }
+                    if (data.length != compressedSize) {
+                        throw new IOException("E: invalid compressed data");
+                    }
+                    lfr.compressedData = data;
+                }
+                return new ByteArrayInputStream(data, (int) start, (int) (end - start));
+            }
+        }
+
+        return FileRangeInputStream.open(path, compressedDataOffset + start, compressedDataOffset + end);
+    }
+
+    public boolean canOpenEntry(ZipEntry entry) {
+        if (entry == null || entry.isDirectory()) {
+            return false;
+        }
+
+        switch (entry.getEncryptionType()) {
+            case NONE:
+                return UnencryptedDecoder.isSupported(entry);
+            case ZIP_CRYPTO:
+                return ZipCryptoDecoder.isSupported(entry);
+            case AES_128:
+            case AES_192:
+            case AES_256:
+                return WinZipAesDecoder.isSupported(this, entry);
+            default:
+                return false;
+        }
+    }
+
+    public InputStream openEntry(ZipEntry entry, String password) throws IOException {
+        if (entry == null) {
+            throw new IOException("E: entry is null");
+        }
+        switch (entry.getEncryptionType()) {
+            case NONE:
+                return new UnencryptedDecoder(this).open(entry);
+            case ZIP_CRYPTO:
+                return new ZipCryptoDecoder(this).open(entry, password);
+            case AES_128:
+            case AES_192:
+            case AES_256:
+                return new WinZipAesDecoder(this).open(entry, password);
+            default:
+                throw new IOException("E: unsupported encryption");
+        }
+    }
+
+    public boolean verifyEntry(ZipEntry entry, String password) {
+        if (entry == null || entry.isDirectory()) {
+            return false;
+        }
+        switch (entry.getEncryptionType()) {
+            case NONE:
+            case ZIP_CRYPTO:
+                try (InputStream input = openEntry(entry, password)) {
+                    InputStreamExtension.consumeAll(input);
+                    return true;
+                } catch (IOException | RuntimeException ignored) {
+                    return false;
+                }
+            case AES_128:
+            case AES_192:
+            case AES_256:
+                return new WinZipAesDecoder(this).verify(entry, password);
+            default:
+                return false;
+        }
+    }
+
     /**
      * Returns up to `maxBytes` bytes of the decompressed content, or `null` if encrypted,
      * decompression failed, metadata is invalid or `maxBytes` is not positive
@@ -101,78 +244,20 @@ public final class ZipArchive {
             return null;
         }
 
-        CompressionType compressionType = entry.getCompressionType();
-        if (compressionType == CompressionType.UNKNOWN) {
-            return null;
-        }
-
         long uncompressedSize = entry.getUncompressedSize();
         if (uncompressedSize < 0 || uncompressedSize > Integer.MAX_VALUE) {
             return null;
         }
 
-        long compressedSize = entry.getCompressedSize();
-        if (compressedSize < 0 || compressedSize > Integer.MAX_VALUE) {
-            return null;
-        }
-
-        int contentSize = (int) Math.min(uncompressedSize, maxBytes);
-        try (RandomAccessFile file = new RandomAccessFile(path, "r")) {
-            if (zipHeader.localFileRecords == null) {
+        int contentLength = (int) Math.min(uncompressedSize, maxBytes);
+        try (InputStream plain = openEntry(entry, null)) {
+            byte[] content = InputStreamExtension.read(plain, contentLength);
+            if (content.length != contentLength) {
                 return null;
             }
-            int index = indexOf(entryPath);
-            if (index == -1) {
-                return null;
-            }
-            LocalFileRecord lfr = zipHeader.localFileRecords.get(index);
-            if (lfr == null) {
-                CentralDirectoryRecord cdr = zipHeader.centralDirectoryRecords.get(index);
-                lfr = new ZipParser(path).loadLocalFileRecord(file, cdr, zipHeader.actualEocdDiskNumber());
-                zipHeader.localFileRecords.set(index, lfr);
-            }
-            long compressedDataOffset = lfr.compressedDataOffset();
-            if (compressedDataOffset < 0) {
-                return null;
-            }
-
-            if (compressionType == CompressionType.STORED) {
-                int storedSize = (int) Math.min(compressedSize, contentSize);
-                return read(file, compressedDataOffset, storedSize);
-            }
-
-            byte[] content = new byte[contentSize];
-            Inflater inflater = new Inflater(true);
-            try {
-                int filled = 0;
-                long offset = compressedDataOffset;
-                long remaining = compressedSize;
-                while (filled < content.length && remaining > 0) {
-                    int n = (int) Math.min(COMPRESSED_CHUNK_SIZE, remaining);
-                    byte[] chunk = read(file, offset, n);
-                    offset += n;
-                    remaining -= n;
-                    inflater.setInput(chunk);
-                    while (filled < content.length) {
-                        int produced = inflater.inflate(
-                                content, filled, content.length - filled);
-                        if (produced <= 0) {
-                            break;
-                        }
-                        filled += produced;
-                    }
-                    if (inflater.finished()) {
-                        break;
-                    }
-                    if (inflater.needsDictionary()) {
-                        return null;
-                    }
-                }
-                return filled == content.length ? content : null;
-            } finally {
-                inflater.end();
-            }
-        } catch (IOException | DataFormatException ignored) {
+            InputStreamExtension.consumeAll(plain);
+            return content;
+        } catch (IOException | RuntimeException ignored) {
             return null;
         }
     }

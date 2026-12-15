@@ -99,6 +99,12 @@
 
     <!-- zpak -->
     <string name="zip_file_summary">%1$s · %2$s</string>
+    <string name="unzip">Unzip</string>
+    <string name="unzip_verifying">Verifying %d / %d</string>
+    <string name="unzip_unsupported_encryption_type">Unsupported encryption type</string>
+    <string name="unzip_progress_summary">(%d/%d) %d unzipped, %d skipped, %d failed</string>
+    <string name="password">Password</string>
+    <string name="password_incorrect">Password incorrect</string>
     <string name="encrypted">Encrypted</string>
     <string name="encryption_zip_crypto">ZipCrypto</string>
     <string name="encryption_aes_128">AES-128</string>

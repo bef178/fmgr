@@ -40,6 +40,14 @@ public final class ZipParser {
     private static final int MAX_TAIL_LENGTH = 20 + 22 + 65535;
     private static final int MAX_EOCD64_EXTENSIBLE_DATA_LENGTH = 1024 * 1024;
 
+    private static long actualSize(long size, long zip64Size) {
+        return size == 0xFFFFFFFFL ? zip64Size : size;
+    }
+
+    private static long actualDiskNumber(long diskNumber, long zip64DiskNumber) {
+        return diskNumber == 0xFFFF ? zip64DiskNumber : diskNumber;
+    }
+
     private final String path;
 
     public ZipParser(String path) {
@@ -68,7 +76,7 @@ public final class ZipParser {
                 outHeader.spanningMarker = new SpanningMarker(head);
             }
 
-            long eocdDiskNumber = outHeader.actualEocdDiskNumber();
+            long eocdDiskNumber = outHeader.getEocdDiskNumber();
             long cdDiskNumber = outHeader.eocd64 != null
                     ? outHeader.eocd64.centralDirectoryDiskNumber()
                     : outHeader.eocd.centralDirectoryDiskNumber();
@@ -265,23 +273,30 @@ public final class ZipParser {
     /**
      * 以 CDR 为依托解析 LFR
      */
-    void parseLocalFile(RandomAccessFile file, ZipHeader outHeader) {
-        if (outHeader.centralDirectoryRecords == null) {
+    public boolean parseLocalFile(ZipHeader outHeader) {
+        if (outHeader == null || outHeader.centralDirectoryRecords == null) {
             // 可能 CD 整体加密
-            return;
+            return false;
         }
 
-        long eocdDiskNumber = outHeader.actualEocdDiskNumber();
+        long eocdDiskNumber = outHeader.getEocdDiskNumber();
         List<LocalFileRecord> records = new LinkedList<>();
-        for (CentralDirectoryRecord cdr : outHeader.centralDirectoryRecords) {
-            records.add(loadLocalFileRecord(file, cdr, eocdDiskNumber));
+        try (RandomAccessFile file = new RandomAccessFile(path, "r")) {
+            for (CentralDirectoryRecord cdr : outHeader.centralDirectoryRecords) {
+                records.add(loadLocalFileRecord(file, cdr, eocdDiskNumber));
+            }
+        } catch (IOException ignored) {
+            return false;
         }
         outHeader.localFileRecords = Collections.unmodifiableList(records);
+        return true;
     }
 
-    LocalFileRecord loadLocalFileRecord(RandomAccessFile file, CentralDirectoryRecord cdr, long eocdDiskNumber) {
-        long lfhDiskNumber = cdr.actualLocalFileHeaderDiskNumber();
-        long lfhDiskOffset = cdr.actualLocalFileHeaderDiskOffset();
+    private LocalFileRecord loadLocalFileRecord(RandomAccessFile file, CentralDirectoryRecord cdr, long eocdDiskNumber) {
+        long lfhDiskNumber = actualDiskNumber(cdr.localFileHeaderDiskNumber(),
+                cdr.zip64LocalFileHeaderDiskNumber());
+        long lfhDiskOffset = actualSize(cdr.localFileHeaderDiskOffset(),
+                cdr.zip64LocalFileHeaderDiskOffset());
         LocalFileHeader lfh = lfhDiskNumber == eocdDiskNumber && lfhDiskOffset >= 0
                 ? loadLocalFileHeader(file, lfhDiskOffset)
                 : null;
@@ -314,19 +329,19 @@ public final class ZipParser {
             return null;
         }
 
-        long cdrActualCompressedSize = cdr.actualCompressedSize();
-        long cdrActualUncompressedSize = cdr.actualUncompressedSize();
-        if (cdrActualCompressedSize < 0 || cdrActualUncompressedSize < 0) {
+        long compressedSize = actualSize(cdr.compressedSize(), cdr.zip64CompressedSize());
+        long uncompressedSize = actualSize(cdr.uncompressedSize(), cdr.zip64UncompressedSize());
+        if (compressedSize < 0 || uncompressedSize < 0) {
             // invalid zip64 extra
             return null;
         }
 
-        boolean isZip64 = cdr.compressedSize() == 0xFFFFFFFFL && cdr.compressedSize64() >= 0
-                || cdr.uncompressedSize() == 0xFFFFFFFFL && cdr.uncompressedSize64() >= 0
-                || lfh.compressedSize() == 0xFFFFFFFFL && lfh.compressedSize64() >= 0
-                || lfh.uncompressedSize() == 0xFFFFFFFFL && lfh.uncompressedSize64() >= 0;
+        boolean isZip64 = cdr.compressedSize() == 0xFFFFFFFFL && cdr.zip64CompressedSize() >= 0
+                || cdr.uncompressedSize() == 0xFFFFFFFFL && cdr.zip64UncompressedSize() >= 0
+                || lfh.compressedSize() == 0xFFFFFFFFL && lfh.zip64CompressedSize() >= 0
+                || lfh.uncompressedSize() == 0xFFFFFFFFL && lfh.zip64UncompressedSize() >= 0;
 
-        long offset = lfh.offset + lfh.totalLength() + cdrActualCompressedSize;
+        long offset = lfh.offset + lfh.totalLength() + compressedSize;
         byte[] buffer = new byte[isZip64 ? 24 : 16];
         int nRead;
         try {
@@ -363,11 +378,11 @@ public final class ZipParser {
         String entryPath = getFileName(cdr);
         return new ZipEntry(entryPath,
                 entryPath.endsWith("/") || getDirectory(cdr),
-                cdr.actualUncompressedSize(),
-                cdr.actualCompressedSize(),
+                actualSize(cdr.uncompressedSize(), cdr.zip64UncompressedSize()),
+                actualSize(cdr.compressedSize(), cdr.zip64CompressedSize()),
                 getCompressionType(cdr),
-                getModifiedAt(cdr),
-                getEncryptionType(cdr));
+                getEncryptionType(cdr),
+                getModifiedAt(cdr));
     }
 
     private String getFileName(CentralDirectoryRecord cdr) {
@@ -405,6 +420,33 @@ public final class ZipParser {
         }
     }
 
+    private EncryptionType getEncryptionType(CentralDirectoryRecord cdr) {
+        int flags = cdr.generalPurposeBitFlag();
+        if ((flags & 0x0001) == 0) {
+            // not encrypted
+            return EncryptionType.NONE;
+        }
+        if ((flags & 0x0040) != 0) {
+            // strong encryption
+            return EncryptionType.STRONG_ENCRYPTION;
+        }
+        if (cdr.compressionMethod() == 99) {
+            // AES / AE-x
+            switch (cdr.aesEncryptionStrength()) {
+                case 1:
+                    return EncryptionType.AES_128;
+                case 2:
+                    return EncryptionType.AES_192;
+                case 3:
+                    return EncryptionType.AES_256;
+                default:
+                    return EncryptionType.UNKNOWN;
+            }
+        }
+        // 视为 ZipCrypto
+        return EncryptionType.ZIP_CRYPTO;
+    }
+
     private long getModifiedAt(CentralDirectoryRecord cdr) {
         // MS-DOS format
         int lastModFileDate = cdr.lastModFileDate();
@@ -430,32 +472,5 @@ public final class ZipParser {
         } catch (DateTimeException e) {
             return -1;
         }
-    }
-
-    private EncryptionType getEncryptionType(CentralDirectoryRecord cdr) {
-        int flags = cdr.generalPurposeBitFlag();
-        if ((flags & 0x0001) == 0) {
-            // not encrypted
-            return EncryptionType.NONE;
-        }
-        if ((flags & 0x0040) != 0) {
-            // strong encryption
-            return EncryptionType.STRONG_ENCRYPTION;
-        }
-        if (cdr.compressionMethod() == 99) {
-            // AES / AE-x
-            switch (cdr.aesStrength()) {
-                case 1:
-                    return EncryptionType.AES_128;
-                case 2:
-                    return EncryptionType.AES_192;
-                case 3:
-                    return EncryptionType.AES_256;
-                default:
-                    return EncryptionType.UNKNOWN;
-            }
-        }
-        // 视为 ZipCrypto
-        return EncryptionType.ZIP_CRYPTO;
     }
 }

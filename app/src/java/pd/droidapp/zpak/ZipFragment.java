@@ -85,12 +85,15 @@ public class ZipFragment extends Fragment {
         actionBar.whenButtonClicked(id -> {
             if (id == R.drawable.ic_info_24) {
                 new InfoPopup(view, path).show();
+            } else if (id == R.drawable.ia_unzip_24) {
+                new UnzipPopup(view, path).show();
             }
         });
         actionBar.render(new ActionBar.State(
                 new ButtonState[] {
                         new ButtonState(R.drawable.ic_info_24),
-                }));
+                },
+                new ButtonState(R.drawable.ia_unzip_24)));
         swipeRefreshView.setOnRefreshListener(() -> loadArchive(path));
         swipeRefreshView.setColorSchemeColors(
                 getThemedColor(requireContext(), com.google.android.material.R.attr.colorPrimary));

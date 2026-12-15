@@ -7,18 +7,18 @@ public final class ZipEntry {
     private final long uncompressedSize;
     private final long compressedSize;
     private final CompressionType compressionType;
-    private final long modifiedAt;
     private final EncryptionType encryptionType;
+    private final long modifiedAt;
 
-    ZipEntry(String path, boolean isDirectory, long uncompressedSize, long compressedSize,
-            CompressionType compressionType, long modifiedAt, EncryptionType encryptionType) {
+    public ZipEntry(String path, boolean isDirectory, long uncompressedSize, long compressedSize,
+            CompressionType compressionType, EncryptionType encryptionType, long modifiedAt) {
         this.path = path;
         this.isDirectory = isDirectory;
         this.uncompressedSize = uncompressedSize;
         this.compressedSize = compressedSize;
         this.compressionType = compressionType;
-        this.modifiedAt = modifiedAt;
         this.encryptionType = encryptionType;
+        this.modifiedAt = modifiedAt;
     }
 
     public String getPath() {

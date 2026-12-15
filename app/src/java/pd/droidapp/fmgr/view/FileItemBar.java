@@ -130,6 +130,7 @@ public class FileItemBar {
                 }
                 break;
             case ABORTED:
+            case SKIPPED:
                 badgeImageView.setImageResource(R.drawable.ic_badge_blockmark_orange_16);
                 badgeImageView.setVisibility(View.VISIBLE);
                 break;
@@ -212,5 +213,6 @@ public class FileItemBar {
         ABORTED,
         COMPLETED,
         FAILED,
+        SKIPPED,
     }
 }

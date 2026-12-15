@@ -9,7 +9,7 @@ public final class LocalFileRecord {
      * ZipCrypto时，前 12 字节为 EncryptionHeader，后为密文
      * WinAES 时，先 salt，后接 2 字节的 verifier，再密文，最后是 10 字节的 auth code
      */
-    public final byte[] compressedData;
+    public byte[] compressedData;
 
     public final DataDescriptor dataDescriptor;
 

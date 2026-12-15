@@ -36,6 +36,7 @@ import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import pd.droidapp.fmgr.R;
@@ -61,6 +62,7 @@ import pd.droidapp.fmgr.view.FileItemBar;
 import pd.droidapp.fmgr.view.PathBar;
 import pd.droidapp.fmgr.view.SelectionBar;
 import pd.droidapp.glry.GlryActivity;
+import pd.droidapp.zpak.UnzipPopup;
 import pd.droidapp.zpak.ZpakActivity;
 import pd.util.FileOps;
 import pd.util.FileStat;
@@ -400,6 +402,10 @@ public class BrowseFragment extends Fragment {
                 showPastePopup(getSelectedItems(), false);
             } else if (id == R.drawable.ia_delete_24) {
                 showDeletePopup(getSelectedItems());
+            } else if (id == R.drawable.ia_unzip_24) {
+                if (selectedPaths.size() == 1 && isZipSelected()) {
+                    showUnzipPopup(getSelectedItems().get(0).path);
+                }
             } else if (id == R.drawable.ic_info_24) {
                 if (selectedPaths.size() == 1) {
                     showInfoPopup(getSelectedItems().get(0).path);
@@ -419,6 +425,7 @@ public class BrowseFragment extends Fragment {
                 new ButtonState(R.drawable.ia_move_24, numSelected > 0),
                 new ButtonState(R.drawable.ia_copy_24, numSelected > 0),
                 new ButtonState(R.drawable.ia_delete_24, numSelected > 0),
+                new ButtonState(R.drawable.ia_unzip_24, numSelected == 1 && isZipSelected()),
                 new ButtonState(R.drawable.ic_info_24, numSelected == 1),
                 new ButtonState(R.drawable.ia_select_all_24, numSelected > 0),
                 new ButtonState(R.drawable.ic_xmark_24, numSelected > 0)));
@@ -474,6 +481,15 @@ public class BrowseFragment extends Fragment {
             }
         }
         return selected;
+    }
+
+    private boolean isZipSelected() {
+        for (FileProperties item : getSelectedItems()) {
+            if (item.computed && Objects.equals(item.mimeType, "application/zip")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void restoreState(@NonNull Bundle savedInstanceState) {
@@ -714,6 +730,20 @@ public class BrowseFragment extends Fragment {
         refresh(() -> scrollToAndHighlight(path));
     }
 
+    private void showRenamePopup(FileProperties srcItem) {
+        RenamePopup renamePopup = new RenamePopup(getView(), srcItem);
+        renamePopup.whenPopupDismissed((added, removed) -> {
+            onPopupDismissed(added, removed);
+            if (!added.isEmpty() || !removed.isEmpty()) {
+                deselectAll();
+            }
+            if (!added.isEmpty()) {
+                scrollToAndHighlight(added.iterator().next().path);
+            }
+        });
+        renamePopup.show();
+    }
+
     private void showPastePopup(Collection<FileProperties> srcItems, boolean isCopy) {
         PastePopup pastePopup = new PastePopup(getView(), isCopy, srcItems, navigator.getCurrentDirectory());
         pastePopup.whenPopupDismissed((added, removed) -> {
@@ -736,26 +766,19 @@ public class BrowseFragment extends Fragment {
         deletePopup.show();
     }
 
-    private void showRenamePopup(FileProperties srcItem) {
-        RenamePopup renamePopup = new RenamePopup(getView(), srcItem);
-        renamePopup.whenPopupDismissed((added, removed) -> {
+    private void showUnzipPopup(String path) {
+        UnzipPopup unzipPopup = new UnzipPopup(getView(), path);
+        unzipPopup.whenPopupDismissed((added, removed) -> {
             onPopupDismissed(added, removed);
             if (!added.isEmpty() || !removed.isEmpty()) {
                 deselectAll();
             }
-            if (!added.isEmpty()) {
-                scrollToAndHighlight(added.iterator().next().path);
-            }
         });
-        renamePopup.show();
+        unzipPopup.show();
     }
 
     private void showInfoPopup(String path) {
-        View view = getView();
-        if (view == null) {
-            return;
-        }
-        new InfoPopup(view, path).show();
+        new InfoPopup(getView(), path).show();
     }
 
     private void showCreatePopup(boolean isDirectory) {

@@ -1,6 +1,8 @@
 package pd.droidapp.zpak.zip.spec;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Objects;
 
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.bytesStartsWith;
 import static pd.droidapp.fmgr.fileheader.BytesReadUtil.readUnsignedInt16LittleEndian;
@@ -175,121 +177,175 @@ public final class CentralDirectoryRecord {
         return Arrays.copyOfRange(data, start, start + fileCommentLength());
     }
 
-    public long uncompressedSize64() {
-        return zip64ExtendedInformation()[0];
-    }
-
-    public long compressedSize64() {
-        return zip64ExtendedInformation()[1];
-    }
-
-    public long localFileHeaderDiskOffset64() {
-        return zip64ExtendedInformation()[2];
-    }
-
-    public int localFileHeaderDiskNumber64() {
-        return (int) zip64ExtendedInformation()[3];
-    }
-
-    public long actualUncompressedSize() {
-        long n = uncompressedSize();
-        if (n == 0xFFFFFFFFL) {
-            return uncompressedSize64();
-        }
-        return n;
-    }
-
-    public long actualCompressedSize() {
-        long n = compressedSize();
-        if (n == 0xFFFFFFFFL) {
-            return compressedSize64();
-        }
-        return n;
-    }
-
-    public long actualLocalFileHeaderDiskOffset() {
-        long n = localFileHeaderDiskOffset();
-        if (n == 0xFFFFFFFFL) {
-            return localFileHeaderDiskOffset64();
-        }
-        return n;
-    }
-
-    public long actualLocalFileHeaderDiskNumber() {
-        long n = localFileHeaderDiskNumber();
-        if (n == 0xFFFF) {
-            return localFileHeaderDiskNumber64();
-        }
-        return n;
-    }
-
-    /**
-     * return [uncompressed size, compressed size, local header offset, LFH disk number]
-     * -1 for non-exists
-     */
-    private long[] zip64ExtendedInformation() {
-        long[] values = {-1, -1, -1, -1};
+    private Zip64Extra zip64Extra() {
         ExtraEntry extraEntry = findExtraEntryById(0x0001);
-        if (extraEntry != null) {
-            int fieldStart = extraEntry.start;
-            if (uncompressedSize() == 0xFFFFFFFFL && fieldStart + 8 <= extraEntry.end) {
-                values[0] = readUnsignedInt63LittleEndian(data, fieldStart);
-                fieldStart += 8;
-            }
-            if (compressedSize() == 0xFFFFFFFFL && fieldStart + 8 <= extraEntry.end) {
-                values[1] = readUnsignedInt63LittleEndian(data, fieldStart);
-                fieldStart += 8;
-            }
-            if (localFileHeaderDiskOffset() == 0xFFFFFFFFL && fieldStart + 8 <= extraEntry.end) {
-                values[2] = readUnsignedInt63LittleEndian(data, fieldStart);
-                fieldStart += 8;
-            }
-            if (localFileHeaderDiskNumber() == 0xFFFF && fieldStart + 4 <= extraEntry.end) {
-                values[3] = readUnsignedInt32LittleEndian(data, fieldStart);
-            }
+        if (extraEntry == null) {
+            return null;
         }
-        return values;
+        return new Zip64Extra(extraEntry, this);
+    }
+
+    public long zip64UncompressedSize() {
+        Zip64Extra extra = zip64Extra();
+        return extra != null ? extra.uncompressedSize : -1;
+    }
+
+    public long zip64CompressedSize() {
+        Zip64Extra extra = zip64Extra();
+        return extra != null ? extra.compressedSize : -1;
+    }
+
+    public long zip64LocalFileHeaderDiskOffset() {
+        Zip64Extra extra = zip64Extra();
+        return extra != null ? extra.lfhDiskOffset : -1;
+    }
+
+    public int zip64LocalFileHeaderDiskNumber() {
+        Zip64Extra extra = zip64Extra();
+        return extra != null ? (int) extra.lfhDiskNumber : -1;
+    }
+
+    public AesExtra aesExtra() {
+        ExtraEntry extraEntry = findExtraEntryById(0x9901);
+        if (extraEntry == null || extraEntry.dataSize != 7) {
+            return null;
+        }
+        AesExtra aesExtra = new AesExtra(extraEntry, this);
+        if (!Objects.equals(aesExtra.vendorId, "AE")) {
+            return null;
+        }
+        return aesExtra;
     }
 
     /**
-     * AES extra field 0x9901 的 strength；1/2/3 对应 128/192/256，0 表示不存在或非法
+     * AES extra field 0x9901 的加密强度；1/2/3 对应 128/192/256，0 表示不存在或非法
      */
-    public int aesStrength() {
-        ExtraEntry extraEntry = findExtraEntryById(0x9901);
-        if (extraEntry != null) {
-            if (extraEntry.end - extraEntry.start >= 7) {
-                return data[extraEntry.start + 4] & 0xFF;
-            }
-        }
-        return 0;
+    public int aesEncryptionStrength() {
+        AesExtra extra = aesExtra();
+        return extra != null ? extra.encryptionStrength : 0;
+    }
+
+    /**
+     * AES extra field 0x9901 的厂商版本（1=AE-1，2=AE-2）；-1 表示不存在或非法
+     */
+    public int aesVersion() {
+        AesExtra extra = aesExtra();
+        return extra != null ? extra.version : -1;
+    }
+
+    /**
+     * AES extra field 0x9901 的实际压缩方法
+     * 0 - store
+     * 8 - deflate
+     * 12 - bzip2
+     * 14 - lzma
+     * 93 - zstd
+     * 95 - xz
+     * -1 表示不存在或非法
+     */
+    public int aesCompressionMethod() {
+        AesExtra extra = aesExtra();
+        return extra != null ? extra.compressionMethod : -1;
     }
 
     private ExtraEntry findExtraEntryById(int id) {
-        int start = 46 + fileNameLength();
-        int end = start + extraFieldLength();
-        while (start + 4 <= end) {
-            int headerId = readUnsignedInt16LittleEndian(data, start);
-            int length = readUnsignedInt16LittleEndian(data, start + 2);
-            if (start + 4 + length > end) {
+        int i = 46 + fileNameLength();
+        int j = i + extraFieldLength();
+        while (i + 4 <= j) {
+            int type = readUnsignedInt16LittleEndian(data, i);
+            int length = readUnsignedInt16LittleEndian(data, i + 2);
+            if (i + 4 + length > j) {
                 break;
             }
-            if (headerId == id) {
-                return new ExtraEntry(id, start + 4, start + 4 + length);
+            if (type == id) {
+                return new ExtraEntry(i, type, length);
             }
-            start += 4 + length;
+            i += 4 + length;
         }
         return null;
     }
 
     private static class ExtraEntry {
-        int id;
-        int start;
-        int end;
 
-        public ExtraEntry(int id, int start, int end) {
-            this.id = id;
-            this.start = start;
-            this.end = end;
+        /**
+         * 相对于 CDR 的偏移
+         */
+        final long headerStart;
+
+        /**
+         * byte ?,+2
+         */
+        final int headerId;
+
+        /**
+         * byte ?+2,+2
+         */
+        final int dataSize;
+
+        /**
+         * byte ?+4,+n
+         * place-holder
+         * final byte[] data = null;
+         */
+
+        public ExtraEntry(long headerStart, int headerId, int dataSize) {
+            this.headerStart = headerStart;
+            this.headerId = headerId;
+            this.dataSize = dataSize;
+        }
+    }
+
+    public static final class Zip64Extra {
+
+        public final long uncompressedSize;
+        public final long compressedSize;
+        public final long lfhDiskOffset;
+        public final long lfhDiskNumber;
+
+        Zip64Extra(ExtraEntry extraEntry, CentralDirectoryRecord cdr) {
+            int i = (int) extraEntry.headerStart + 4;
+            int dataEnd = i + extraEntry.dataSize;
+
+            long uncompressed = -1;
+            if (cdr.uncompressedSize() == 0xFFFFFFFFL && i + 8 <= dataEnd) {
+                uncompressed = readUnsignedInt63LittleEndian(cdr.data, i);
+                i += 8;
+            }
+            long compressed = -1;
+            if (cdr.compressedSize() == 0xFFFFFFFFL && i + 8 <= dataEnd) {
+                compressed = readUnsignedInt63LittleEndian(cdr.data, i);
+                i += 8;
+            }
+            long localOffset = -1;
+            if (cdr.localFileHeaderDiskOffset() == 0xFFFFFFFFL && i + 8 <= dataEnd) {
+                localOffset = readUnsignedInt63LittleEndian(cdr.data, i);
+                i += 8;
+            }
+            long disk = -1;
+            if (cdr.localFileHeaderDiskNumber() == 0xFFFF && i + 4 <= dataEnd) {
+                disk = readUnsignedInt32LittleEndian(cdr.data, i);
+            }
+
+            uncompressedSize = uncompressed;
+            compressedSize = compressed;
+            lfhDiskOffset = localOffset;
+            lfhDiskNumber = disk;
+        }
+    }
+
+    public static final class AesExtra {
+
+        public final int version;
+        public final String vendorId;
+        public final int encryptionStrength;
+        public final int compressionMethod;
+
+        AesExtra(ExtraEntry extraEntry, CentralDirectoryRecord cdr) {
+            int i = (int) extraEntry.headerStart + 4;
+            version = readUnsignedInt16LittleEndian(cdr.data, i);
+            vendorId = new String(cdr.data, i + 2, 2, StandardCharsets.US_ASCII);
+            encryptionStrength = cdr.data[i + 4] & 0xFF;
+            compressionMethod = readUnsignedInt16LittleEndian(cdr.data, i + 5);
         }
     }
 }

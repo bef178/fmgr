@@ -124,70 +124,92 @@ public final class LocalFileHeader {
         return Arrays.copyOfRange(data, start, start + extraFieldLength());
     }
 
-    public long uncompressedSize64() {
-        return zip64ExtendedInformation()[0];
-    }
-
-    public long compressedSize64() {
-        return zip64ExtendedInformation()[1];
-    }
-
-    public long actualCompressedSize() {
-        long n = compressedSize();
-        return n == 0xFFFFFFFFL ? compressedSize64() : n;
-    }
-
-    public long actualUncompressedSize() {
-        long n = uncompressedSize();
-        return n == 0xFFFFFFFFL ? uncompressedSize64() : n;
-    }
-
-    /**
-     * return [uncompressed size, compressed size]
-     * -1 for non-exists
-     */
-    private long[] zip64ExtendedInformation() {
-        long[] values = {-1, -1};
-        ExtraEntry extraEntry = findExtraEntryById(0x0001);
-        if (extraEntry != null) {
-            int fieldStart = extraEntry.start;
-            if (uncompressedSize() == 0xFFFFFFFFL && fieldStart + 8 <= extraEntry.end) {
-                values[0] = readUnsignedInt63LittleEndian(data, fieldStart);
-                fieldStart += 8;
-            }
-            if (compressedSize() == 0xFFFFFFFFL && fieldStart + 8 <= extraEntry.end) {
-                values[1] = readUnsignedInt63LittleEndian(data, fieldStart);
-            }
+    private Zip64Extra zip64Extra() {
+        Extra extra = findExtraById(0x0001);
+        if (extra == null) {
+            return null;
         }
-        return values;
+        return new Zip64Extra(extra, this);
     }
 
-    private ExtraEntry findExtraEntryById(int id) {
-        int start = 30 + fileNameLength();
-        int end = start + extraFieldLength();
-        while (start + 4 <= end) {
-            int headerId = readUnsignedInt16LittleEndian(data, start);
-            int length = readUnsignedInt16LittleEndian(data, start + 2);
-            if (start + 4 + length > end) {
+    public long zip64UncompressedSize() {
+        Zip64Extra extra = zip64Extra();
+        return extra != null ? extra.uncompressedSize : -1;
+    }
+
+    public long zip64CompressedSize() {
+        Zip64Extra extra = zip64Extra();
+        return extra != null ? extra.compressedSize : -1;
+    }
+
+    private Extra findExtraById(int id) {
+        int i = 30 + fileNameLength();
+        int j = i + extraFieldLength();
+        while (i + 4 <= j) {
+            int type = readUnsignedInt16LittleEndian(data, i);
+            int length = readUnsignedInt16LittleEndian(data, i + 2);
+            if (i + 4 + length > j) {
                 break;
             }
-            if (headerId == id) {
-                return new ExtraEntry(id, start + 4, start + 4 + length);
+            if (type == id) {
+                return new Extra(i, type, length);
             }
-            start += 4 + length;
+            i += 4 + length;
         }
         return null;
     }
 
-    private static class ExtraEntry {
-        int id;
-        int start;
-        int end;
+    private static class Extra {
 
-        public ExtraEntry(int id, int start, int end) {
-            this.id = id;
-            this.start = start;
-            this.end = end;
+        /**
+         * 相对于 LFH 的偏移
+         */
+        final long headerStart;
+
+        /**
+         * byte ?,+2
+         */
+        final int headerId;
+
+        /**
+         * byte ?+2,+2
+         */
+        final int dataSize;
+
+        /**
+         * byte ?+4,+n
+         * place-holder
+         * final byte[] data = null;
+         */
+
+        public Extra(long headerStart, int headerId, int dataSize) {
+            this.headerStart = headerStart;
+            this.headerId = headerId;
+            this.dataSize = dataSize;
+        }
+    }
+
+    public static final class Zip64Extra {
+
+        public final long uncompressedSize;
+        public final long compressedSize;
+
+        Zip64Extra(Extra extra, LocalFileHeader lfh) {
+            int i = (int) extra.headerStart + 4;
+            int dataEnd = i + extra.dataSize;
+
+            long uncompressed = -1;
+            if (lfh.uncompressedSize() == 0xFFFFFFFFL && i + 8 <= dataEnd) {
+                uncompressed = readUnsignedInt63LittleEndian(lfh.data, i);
+                i += 8;
+            }
+            long compressed = -1;
+            if (lfh.compressedSize() == 0xFFFFFFFFL && i + 8 <= dataEnd) {
+                compressed = readUnsignedInt63LittleEndian(lfh.data, i);
+            }
+
+            uncompressedSize = uncompressed;
+            compressedSize = compressed;
         }
     }
 }

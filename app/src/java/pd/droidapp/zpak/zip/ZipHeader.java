@@ -28,7 +28,7 @@ public final class ZipHeader {
         return eocd != null && eocd.isZip64();
     }
 
-    public long actualEocdDiskNumber() {
+    public long getEocdDiskNumber() {
         return isZip64() ? eocd64.diskNumber() : eocd.diskNumber();
     }
 }
