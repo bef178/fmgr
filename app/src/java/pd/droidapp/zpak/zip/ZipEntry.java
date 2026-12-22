@@ -9,6 +9,7 @@ public final class ZipEntry {
     private final CompressionType compressionType;
     private final EncryptionType encryptionType;
     private final long modifiedAt;
+    private String password;
 
     public ZipEntry(String path, boolean isDirectory, long uncompressedSize, long compressedSize,
             CompressionType compressionType, EncryptionType encryptionType, long modifiedAt) {

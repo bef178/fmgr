@@ -8,7 +8,6 @@ import java.util.concurrent.ScheduledFuture;
 import pd.droidapp.fmgr.fileheader.FileMimeUtil;
 import pd.droidapp.fmgr.util.FileProperties;
 import pd.droidapp.zpak.zip.ZipArchive;
-import pd.droidapp.zpak.zip.ZipParser;
 import pd.util.FileOps;
 
 public class PropertiesLoader {
@@ -72,7 +71,7 @@ public class PropertiesLoader {
                     item.size = FileOps.singleton.stat(item.path).size;
                     item.mimeType = FileMimeUtil.mimeByContent(item.path);
                     if (Objects.equals(item.mimeType, "application/zip")) {
-                        ZipArchive archive = new ZipParser(item.path).parse();
+                        ZipArchive archive = ZipArchive.parse(item.path);
                         if (archive != null) {
                             item.encryptionTypes = archive.getEncryptionTypes();
                         }

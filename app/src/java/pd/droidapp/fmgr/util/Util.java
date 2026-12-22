@@ -43,6 +43,7 @@ import java.util.stream.Collectors;
 import pd.droidapp.fmgr.R;
 import pd.droidapp.fmgr.view.ButtonState;
 import pd.droidapp.zpak.zip.ZipEntry.EncryptionType;
+import pd.util.DigestCodec;
 import pd.util.PathOps;
 
 import static pd.util.AsciiExtension.isDigit;
@@ -64,7 +65,7 @@ public class Util {
         return String.format(Locale.getDefault(), "%.1f %sB", size / Math.pow(1024, exp), unit);
     }
 
-    public static String getZipEncryptionString(Context context, Set<EncryptionType> types) {
+    public static String getEncryptionString(Context context, Set<EncryptionType> types) {
         if (types == null || types.isEmpty()) {
             return null;
         }
@@ -376,6 +377,14 @@ public class Util {
             return head;
         }
         return Arrays.copyOfRange(head, 0, nRead);
+    }
+
+    public static String sha256sum(String path) {
+        try (FileInputStream inputStream = new FileInputStream(path)) {
+            return DigestCodec.sha256().checksum(inputStream);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public static void renderButtonStates(List<ButtonState> buttonStates, ViewGroup containerView, @LayoutRes int layoutId, IntConsumer onButtonClicked) {

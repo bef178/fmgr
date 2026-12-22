@@ -1,7 +1,5 @@
 package pd.droidapp.fmgr.repository;
 
-import java.io.FileInputStream;
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -10,11 +8,11 @@ import java.util.Map;
 import java.util.Set;
 
 import pd.droidapp.fmgr.util.FileProperties;
-import pd.util.DigestCodec;
 import pd.util.FileOps;
 import pd.util.FileStat;
 import pd.util.PathOps;
 
+import static pd.droidapp.fmgr.util.Util.sha256sum;
 import static pd.droidapp.fmgr.util.Util.toFileProperties;
 
 public class FindDupWorker extends ProcessingWorker {
@@ -70,17 +68,15 @@ public class FindDupWorker extends ProcessingWorker {
         if (cancelRequested.get()) {
             return;
         }
-        String sha256sum;
-        try (FileInputStream inputStream = new FileInputStream(path)) {
-            sha256sum = DigestCodec.sha256().checksum(inputStream);
-        } catch (IOException ignored) {
+        String checksum = sha256sum(path);
+        if (checksum == null) {
             return;
         }
         synchronized (lock) {
             if (!cancelRequested.get()) {
                 FileProperties item = toFileProperties(path);
                 item.size = size;
-                item.sha256sum = sha256sum;
+                item.sha256sum = checksum;
                 completed.add(item);
             }
         }

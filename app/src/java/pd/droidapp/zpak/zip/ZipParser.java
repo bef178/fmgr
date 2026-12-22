@@ -35,7 +35,7 @@ import static pd.droidapp.fmgr.util.FileReadUtil.read;
 import static pd.droidapp.fmgr.util.FileReadUtil.readHead;
 import static pd.droidapp.fmgr.util.FileReadUtil.readTailAtMost;
 
-public final class ZipParser {
+class ZipParser {
 
     private static final int MAX_TAIL_LENGTH = 20 + 22 + 65535;
     private static final int MAX_EOCD64_EXTENSIBLE_DATA_LENGTH = 1024 * 1024;
@@ -54,15 +54,7 @@ public final class ZipParser {
         this.path = path;
     }
 
-    public ZipArchive parse() {
-        ZipHeader zipHeader = parseHeader();
-        if (zipHeader == null) {
-            return null;
-        }
-        return new ZipArchive(path, zipHeader, buildEntries(zipHeader));
-    }
-
-    private ZipHeader parseHeader() {
+    public ZipHeader parseHeader() {
         ZipHeader outHeader = new ZipHeader();
         try (RandomAccessFile file = new RandomAccessFile(path, "r")) {
             long fileLength = file.length();
@@ -364,7 +356,7 @@ public final class ZipParser {
     /**
      * be honest
      */
-    private List<ZipEntry> buildEntries(ZipHeader zipHeader) {
+    public List<ZipEntry> buildEntries(ZipHeader zipHeader) {
         List<ZipEntry> cdrEntries = new LinkedList<>();
         if (zipHeader.centralDirectoryRecords != null) {
             for (CentralDirectoryRecord cdr : zipHeader.centralDirectoryRecords) {

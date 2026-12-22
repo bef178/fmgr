@@ -129,6 +129,10 @@ public class FileItemBar {
                     badgeImageView.setVisibility(View.GONE);
                 }
                 break;
+            case QUEUED:
+                badgeImageView.setImageResource(R.drawable.ic_badge_clock_grey_16);
+                badgeImageView.setVisibility(View.VISIBLE);
+                break;
             case ABORTED:
             case SKIPPED:
                 badgeImageView.setImageResource(R.drawable.ic_badge_blockmark_orange_16);
@@ -209,6 +213,7 @@ public class FileItemBar {
 
     public enum ProcessingStatus {
         NONE,
+        QUEUED,
         RUNNING,
         ABORTED,
         COMPLETED,

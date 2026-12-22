@@ -15,8 +15,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.SimpleItemAnimator;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
-import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedList;
 import java.util.List;
 
 import pd.droidapp.fmgr.R;
@@ -29,29 +29,30 @@ import pd.droidapp.fmgr.view.FileItemBar;
 import pd.droidapp.fmgr.view.StatusBar;
 import pd.droidapp.zpak.zip.ZipArchive;
 import pd.droidapp.zpak.zip.ZipEntry;
-import pd.droidapp.zpak.zip.ZipParser;
 import pd.util.PathOps;
 
 import static pd.droidapp.fmgr.util.FileIconUtil.getDrawableId;
+import static pd.droidapp.fmgr.util.Util.getEncryptionString;
 import static pd.droidapp.fmgr.util.Util.getSizeString;
 import static pd.droidapp.fmgr.util.Util.getThemedColor;
-import static pd.droidapp.fmgr.util.Util.getZipEncryptionString;
 
 public class ZipFragment extends Fragment {
 
     private static final String MIME_ZIP = "application/zip";
 
+    public static boolean mimeSupports(String mime) {
+        return MIME_ZIP.equals(mime);
+    }
+
     // views
+    private ActionBar actionBar;
     private StatusBar statusBar;
     private SwipeRefreshLayout swipeRefreshView;
     private RecyclerView itemsView;
     private FileItemAdapter itemAdapter;
-    private ActionBar actionBar;
-    private int generation;
 
-    public static boolean mimeSupports(String mime) {
-        return MIME_ZIP.equals(mime);
-    }
+    private ZipArchive zipArchive;
+    private int generation;
 
     @Nullable
     @Override
@@ -87,19 +88,27 @@ public class ZipFragment extends Fragment {
                 new InfoPopup(view, path).show();
             } else if (id == R.drawable.ia_unzip_24) {
                 new UnzipPopup(view, path).show();
+            } else if (id == R.id.action_find_password && zipArchive != null) {
+                new FindPasswordPopup(view, zipArchive).show();
             }
         });
-        actionBar.render(new ActionBar.State(
-                new ButtonState[] {
-                        new ButtonState(R.drawable.ic_info_24),
-                },
-                new ButtonState(R.drawable.ia_unzip_24)));
+        renderActionBar();
         swipeRefreshView.setOnRefreshListener(() -> loadArchive(path));
         swipeRefreshView.setColorSchemeColors(
                 getThemedColor(requireContext(), com.google.android.material.R.attr.colorPrimary));
         initItemsView();
 
         loadArchive(path);
+    }
+
+    private void renderActionBar() {
+        actionBar.render(new ActionBar.State(
+                new ButtonState[] {
+                        new ButtonState(R.drawable.ic_info_24),
+                },
+                new ButtonState(R.drawable.ia_unzip_24),
+                new ButtonState(R.id.action_find_password, R.drawable.ia_find_password_24,
+                        zipArchive != null && zipArchive.isEncrypted(), true)));
     }
 
     private void initItemsView() {
@@ -116,11 +125,13 @@ public class ZipFragment extends Fragment {
         if (view == null) {
             return;
         }
+        zipArchive = null;
+        renderActionBar();
         int generation = ++this.generation;
         swipeRefreshView.setRefreshing(true);
         statusBar.render(new StatusBar.State(StatusBar.IconStatus.RUNNING, ""));
         WorkerPool.post(() -> {
-            ZipArchive loaded = new ZipParser(path).parse();
+            ZipArchive loaded = ZipArchive.parse(path);
             view.post(() -> {
                 if (!isAdded() || getView() != view || generation != this.generation) {
                     return;
@@ -131,45 +142,47 @@ public class ZipFragment extends Fragment {
                     requireActivity().finish();
                     return;
                 }
-                showEntries(loaded);
+                zipArchive = loaded;
+                renderActionBar();
+                showEntries();
             });
         });
     }
 
-    private void showEntries(ZipArchive archive) {
-        List<ZipEntry> entries = archive.getEntries();
-        List<FileItemBar.State> states = new ArrayList<>(entries.size());
-        for (ZipEntry item : entries) {
-            boolean isDirectory = item.isDirectory();
+    private void showEntries() {
+        List<FileItemBar.State> states = new LinkedList<>();
+        for (ZipEntry entry : zipArchive.getEntries()) {
+            boolean isDirectory = entry.isDirectory();
             String summary;
             if (isDirectory) {
                 summary = getString(R.string.mime_directory);
-            } else if (item.isEncrypted()) {
+            } else if (entry.isEncrypted()) {
                 summary = getString(R.string.zip_file_summary,
-                        getSizeString(item.getUncompressedSize()),
-                        getZipEncryptionString(requireContext(), Collections.singleton(item.getEncryptionType())));
+                        getSizeString(entry.getUncompressedSize()),
+                        getEncryptionString(requireContext(), Collections.singleton(entry.getEncryptionType())));
             } else {
-                summary = getSizeString(item.getUncompressedSize());
+                summary = getSizeString(entry.getUncompressedSize());
             }
             states.add(new FileItemBar.State(
-                    item.getPath(),
-                    item.getPath(),
+                    entry.getPath(),
+                    entry.getPath(),
                     summary,
-                    getDrawableId(requireContext(), item.getPath(), isDirectory, null),
+                    getDrawableId(requireContext(), entry.getPath(), isDirectory, null),
                     false));
         }
+        statusBar.render(new StatusBar.State(StatusBar.IconStatus.IDLE, getString(R.string.x_items, states.size())));
         itemAdapter.render(states, true);
-        statusBar.render(new StatusBar.State(StatusBar.IconStatus.IDLE, getString(R.string.x_items, entries.size())));
     }
 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
         generation++;
-        itemsView = null;
-        swipeRefreshView = null;
-        itemAdapter = null;
+        zipArchive = null;
         actionBar = null;
         statusBar = null;
+        swipeRefreshView = null;
+        itemsView = null;
+        itemAdapter = null;
     }
 }

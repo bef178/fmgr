@@ -12,7 +12,7 @@ import pd.droidapp.zpak.zip.spec.EndOfCentralDirectory64Locator;
 import pd.droidapp.zpak.zip.spec.LocalFileRecord;
 import pd.droidapp.zpak.zip.spec.SpanningMarker;
 
-public final class ZipHeader {
+public class ZipHeader {
 
     public SpanningMarker spanningMarker;
     public List<LocalFileRecord> localFileRecords;

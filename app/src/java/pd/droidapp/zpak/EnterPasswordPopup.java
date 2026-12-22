@@ -27,7 +27,7 @@ import pd.droidapp.fmgr.view.PopupBottomBar;
 import pd.droidapp.fmgr.view.PopupTitleBar;
 
 
-public class UnzipPasswordPopup extends ProcessingPopup {
+public class EnterPasswordPopup extends ProcessingPopup {
 
     private final EditText passwordEditView;
     private final RecyclerView itemsView;
@@ -38,11 +38,11 @@ public class UnzipPasswordPopup extends ProcessingPopup {
     private boolean skipped;
     private String password;
 
-    public UnzipPasswordPopup(View containerView, String hint, FileItemBar.State itemState) {
+    public EnterPasswordPopup(View containerView, String hint, FileItemBar.State itemState) {
         super(containerView);
-        passwordEditView = contentView.findViewById(R.id.unzip_password_edit);
+        passwordEditView = contentView.findViewById(R.id.enter_password_edit);
         passwordEditView.setHint(hint);
-        itemsView = contentView.findViewById(R.id.unzip_password_items);
+        itemsView = contentView.findViewById(R.id.popup_items_list);
         itemAdapter = new FileItemAdapter();
         initItemsView(itemState);
 
@@ -71,7 +71,7 @@ public class UnzipPasswordPopup extends ProcessingPopup {
         params.width = context.getResources().getDimensionPixelSize(R.dimen.processing_popup_width);
         params.height = LinearLayout.LayoutParams.WRAP_CONTENT;
         contentView.setLayoutParams(params);
-        LayoutInflater.from(context).inflate(R.layout.unzip_password_popup_content, contentView, true);
+        LayoutInflater.from(context).inflate(R.layout.enter_password_popup_content, contentView, true);
     }
 
     private void initItemsView(FileItemBar.State itemState) {

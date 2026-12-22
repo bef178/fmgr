@@ -72,9 +72,9 @@ import static pd.droidapp.fmgr.util.FileIconUtil.getDrawableId;
 import static pd.droidapp.fmgr.util.PathNavigator.ROOT_SDCARD;
 import static pd.droidapp.fmgr.util.PathNavigator.fromSdcardPath;
 import static pd.droidapp.fmgr.util.PathNavigator.toSdcardPath;
+import static pd.droidapp.fmgr.util.Util.getEncryptionString;
 import static pd.droidapp.fmgr.util.Util.getSizeString;
 import static pd.droidapp.fmgr.util.Util.getThemedColor;
-import static pd.droidapp.fmgr.util.Util.getZipEncryptionString;
 
 public class BrowseFragment extends Fragment {
 
@@ -379,7 +379,7 @@ public class BrowseFragment extends Fragment {
             }
             return getString(R.string.x_items, item.numChildren);
         } else if (item.size != null) {
-            String encryptionString = getZipEncryptionString(requireContext(), item.encryptionTypes);
+            String encryptionString = getEncryptionString(requireContext(), item.encryptionTypes);
             if (encryptionString != null) {
                 return getString(R.string.zip_file_summary, getSizeString(item.size), encryptionString);
             } else {

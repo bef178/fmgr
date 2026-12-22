@@ -96,7 +96,7 @@
                 android:button="@null"
                 android:drawableStart="@drawable/ic_ctrl_radio_24"
                 android:minHeight="32dp"
-                android:paddingStart="24dp"
+                android:paddingStart="18dp"
                 android:paddingEnd="12dp"
                 android:text="@string/resolution_option_overwrite"
                 android:textSize="14sp" />
@@ -110,7 +110,7 @@
                 android:checked="true"
                 android:drawableStart="@drawable/ic_ctrl_radio_24"
                 android:minHeight="32dp"
-                android:paddingStart="24dp"
+                android:paddingStart="18dp"
                 android:paddingEnd="12dp"
                 android:text="@string/resolution_option_rename_incoming" />
 
@@ -122,7 +122,7 @@
                 android:button="@null"
                 android:drawableStart="@drawable/ic_ctrl_radio_24"
                 android:minHeight="32dp"
-                android:paddingStart="24dp"
+                android:paddingStart="18dp"
                 android:paddingEnd="12dp"
                 android:text="@string/resolution_option_skip_incoming" />
 
@@ -137,7 +137,7 @@
             android:checked="true"
             android:drawableStart="@drawable/ic_ctrl_check_24"
             android:minHeight="32dp"
-            android:paddingStart="24dp"
+            android:paddingStart="18dp"
             android:paddingEnd="12dp"
             android:text="@string/merge_directories_check"
             android:textSize="14sp" />

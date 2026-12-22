@@ -2,7 +2,6 @@ package pd.droidapp.zpak;
 
 import android.view.LayoutInflater;
 import android.view.View;
-
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.SimpleItemAnimator;
@@ -30,11 +29,10 @@ import pd.droidapp.fmgr.view.PopupTitleBar;
 import pd.droidapp.fmgr.view.StatusBar;
 import pd.droidapp.zpak.zip.ZipArchive;
 import pd.droidapp.zpak.zip.ZipEntry;
-import pd.droidapp.zpak.zip.ZipParser;
 
 import static pd.droidapp.fmgr.util.FileIconUtil.getDrawableId;
+import static pd.droidapp.fmgr.util.Util.getEncryptionString;
 import static pd.droidapp.fmgr.util.Util.getSizeString;
-import static pd.droidapp.fmgr.util.Util.getZipEncryptionString;
 import static pd.droidapp.fmgr.view.FileItemBar.ProcessingStatus;
 
 public class UnzipPopup extends ProcessingPopup {
@@ -171,7 +169,7 @@ public class UnzipPopup extends ProcessingPopup {
         } else if (entry.isEncrypted()) {
             summary = context.getString(R.string.zip_file_summary,
                     getSizeString(entry.getUncompressedSize()),
-                    getZipEncryptionString(context, Collections.singleton(entry.getEncryptionType())));
+                    getEncryptionString(context, Collections.singleton(entry.getEncryptionType())));
         } else {
             summary = getSizeString(entry.getUncompressedSize());
         }
@@ -202,7 +200,7 @@ public class UnzipPopup extends ProcessingPopup {
         renderBottomBar();
 
         WorkerPool.post(() -> {
-            ZipArchive loaded = new ZipParser(path).parse();
+            ZipArchive loaded = ZipArchive.parse(path);
             containerView.post(() -> {
                 if (abandoned) {
                     return;
@@ -283,7 +281,7 @@ public class UnzipPopup extends ProcessingPopup {
             ZipEntry entry = entries.get(index);
             String matched = null;
             for (String password : passwords) {
-                if (archive.verifyEntry(entry, password)) {
+                if (archive.verifyEntryPassword(entry, password)) {
                     matched = password;
                     break;
                 }
@@ -314,7 +312,7 @@ public class UnzipPopup extends ProcessingPopup {
         if (abandoned) {
             return;
         }
-        UnzipPasswordPopup popup = new UnzipPasswordPopup(containerView, hint, buildState(index));
+        EnterPasswordPopup popup = new EnterPasswordPopup(containerView, hint, buildState(index));
         popup.whenFinished((password, popupSkipped) -> {
             if (abandoned) {
                 return;
@@ -331,7 +329,7 @@ public class UnzipPopup extends ProcessingPopup {
             setBadge(index, ProcessingStatus.RUNNING);
             renderScanStatus(index);
             WorkerPool.post(() -> {
-                boolean matched = archive.verifyEntry(archive.getEntries().get(index), password);
+                boolean matched = archive.verifyEntryPassword(archive.getEntries().get(index), password);
                 containerView.post(() -> {
                     if (abandoned) {
                         return;

@@ -12,15 +12,15 @@ public final class ZipMimeDetector {
     private static final String RESOURCES_ARSC = "resources.arsc";
     private static final String BASE_MANIFEST = "base/manifest/AndroidManifest.xml";
     private static final String CONTENT_TYPES = "[Content_Types].xml";
-    private static final String WORD = "word";
-    private static final String XL = "xl";
-    private static final String PPT = "ppt";
+    private static final String WORD_D = "word/";
+    private static final String XL_D = "xl/";
+    private static final String PPT_D = "ppt/";
     private static final String MANIFEST_MF = "META-INF/MANIFEST.MF";
 
     private final ZipArchive archive;
 
     public ZipMimeDetector(String path) {
-        archive = new ZipParser(path).parse();
+        archive = ZipArchive.parse(path);
     }
 
     public String getMimeType() {
@@ -37,31 +37,36 @@ public final class ZipMimeDetector {
         if (mimetype != null && mimetype.trim().equals("application/epub+zip")) {
             return "application/epub+zip";
         }
-        if (archive.exists(ANDROID_MANIFEST)) {
-            return archive.exists(CLASSES_JAR)
-                    && !archive.exists(CLASSES_DEX)
-                    && !archive.exists(RESOURCES_ARSC)
+        if (exists(ANDROID_MANIFEST)) {
+            return exists(CLASSES_JAR)
+                    && !exists(CLASSES_DEX)
+                    && !exists(RESOURCES_ARSC)
                     ? "application/vnd.android.aar" : "application/vnd.android.package-archive";
         }
-        if (archive.exists(BASE_MANIFEST)) {
+        if (exists(BASE_MANIFEST)) {
             return "application/vnd.android.bundle";
         }
-        if (archive.exists(CONTENT_TYPES)) {
-            if (hasDirectory(WORD)) {
+        if (exists(CONTENT_TYPES)) {
+            if (isDirectory(WORD_D)) {
                 return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-            } else if (hasDirectory(XL)) {
+            } else if (isDirectory(XL_D)) {
                 return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-            } else if (hasDirectory(PPT)) {
+            } else if (isDirectory(PPT_D)) {
                 return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
             }
         }
-        if (archive.exists(MANIFEST_MF)) {
+        if (exists(MANIFEST_MF)) {
             return "application/java-archive";
         }
         return "application/zip";
     }
 
-    private boolean hasDirectory(String path) {
-        return archive.isDirectory(path) || archive.isDirectory(path + "/");
+    private boolean exists(String entryPath) {
+        return archive.stat(entryPath) != null;
+    }
+
+    private boolean isDirectory(String entryPath) {
+        ZipEntry entry = archive.stat(entryPath);
+        return entry != null && entry.isDirectory();
     }
 }
